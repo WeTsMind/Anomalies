@@ -47,7 +47,7 @@ public class AnomalyAbsorber extends Block {
       this.hasPower = true;
       this.destructible = true;
       this.health = 500;
-      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.polcim, 40, Items.silicon, 80, Items.titanium, 40, Items.plastanium, 30}));
+      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.polcim, 40, Items.silicon, 80, Items.titanium, 40, AnomalyMod.quartz, 30}));
       this.consumePower(2.0F);
       this.buildType = () -> new AbsorberBuild();
    }

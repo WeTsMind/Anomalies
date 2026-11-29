@@ -22,11 +22,11 @@ import java.lang.reflect.Field;
 
 /**
  * Alloy is an upgrade of Golden Ratio in the regular (vanilla) Additive Reconstructor.
- * Upgrade cost: 20 surge alloy, 120 silicon, 50 titanium, 50 plastanium.
+ * Upgrade cost: 20 ruby, 120 silicon, 50 titanium, 50 quartz.
  * Arux is an upgrade of Alloy in the Multiplicative Reconstructor.
- * Upgrade cost: 100 surge alloy, 200 silicon, 150 titanium, 35 plastanium.
+ * Upgrade cost: 100 ruby, 200 silicon, 150 titanium, 35 quartz.
  * Geranium is an upgrade of Crocus in the regular (vanilla) Additive Reconstructor.
- * Upgrade cost: 100 silicon, 10 surge alloy, 30 graphite, 60 gold nuggets.
+ * Upgrade cost: 100 silicon, 10 ruby, 30 graphite, 60 gold nuggets.
  * Gvozdika is an upgrade of Lavanda in the regular (vanilla) Additive Reconstructor, at the vanilla cost.
  * All other units keep the vanilla cost of their reconstructor.
  */
@@ -41,15 +41,25 @@ public class AlloyUpgrade {
 
    public static ItemStack[] VANILLA_COST = ItemStack.with(new Object[]{Items.silicon, 40, Items.graphite, 40});
    public static ItemStack[] VANILLA_COST_MULTI = ItemStack.with(new Object[]{Items.silicon, 130, Items.titanium, 80, Items.metaglass, 40});
-   public static final ItemStack[] ALLOY_COST = ItemStack.with(new Object[]{Items.surgeAlloy, 20, Items.silicon, 120, Items.titanium, 50, Items.plastanium, 50});
-   public static final ItemStack[] ARUX_COST = ItemStack.with(new Object[]{Items.surgeAlloy, 100, Items.silicon, 200, Items.titanium, 150, Items.plastanium, 35});
+   static ItemStack[] alloyCost, aruxCost;
+
+   /** Built on first use: ruby and quartz only exist once the mod content is created. */
+   public static ItemStack[] alloyCost() {
+      if (alloyCost == null) alloyCost = ItemStack.with(new Object[]{AnomalyMod.ruby, 20, Items.silicon, 120, Items.titanium, 50, AnomalyMod.quartz, 50});
+      return alloyCost;
+   }
+
+   public static ItemStack[] aruxCost() {
+      if (aruxCost == null) aruxCost = ItemStack.with(new Object[]{AnomalyMod.ruby, 100, Items.silicon, 200, Items.titanium, 150, AnomalyMod.quartz, 35});
+      return aruxCost;
+   }
 
    static ItemStack[] geraniumCost;
 
    /** Built on first use: the gold nugget item only exists once the mod content is created. */
    public static ItemStack[] geraniumCost() {
       if (geraniumCost == null) {
-         geraniumCost = ItemStack.with(new Object[]{Items.silicon, 100, Items.surgeAlloy, 10, Items.graphite, 30, AnomalyMod.goldNugget, 60});
+         geraniumCost = ItemStack.with(new Object[]{Items.silicon, 100, AnomalyMod.ruby, 10, Items.graphite, 30, AnomalyMod.goldNugget, 60});
       }
       return geraniumCost;
    }
@@ -91,9 +101,9 @@ public class AlloyUpgrade {
 
    /** Runs AFTER the JSON content is loaded (from init): registers the upgrades and lets the reconstructors accept the extra items. */
    public static void register() {
-      add(Blocks.additiveReconstructor, GOLDEN, ALLOY, ALLOY_COST);
+      add(Blocks.additiveReconstructor, GOLDEN, ALLOY, alloyCost());
       add(Blocks.additiveReconstructor, CROCUS, GERANIUM, geraniumCost());
-      add(Blocks.multiplicativeReconstructor, ALLOY, ARUX, ARUX_COST);
+      add(Blocks.multiplicativeReconstructor, ALLOY, ARUX, aruxCost());
       add(Blocks.additiveReconstructor, LAVANDA, GVOZDIKA, VANILLA_COST);
    }
 
@@ -143,13 +153,13 @@ public class AlloyUpgrade {
                // the payload is already the upgraded unit at the moment the upgrade finishes and the items are taken
                if (type != null) {
                   if (additive && (GOLDEN.equals(type.name) || ALLOY.equals(type.name))) {
-                     return ALLOY_COST;
+                     return alloyCost();
                   }
                   if (additive && (CROCUS.equals(type.name) || GERANIUM.equals(type.name))) {
                      return geraniumCost();
                   }
                   if (build.block == Blocks.multiplicativeReconstructor && (ALLOY.equals(type.name) || ARUX.equals(type.name))) {
-                     return ARUX_COST;
+                     return aruxCost();
                   }
                }
             }

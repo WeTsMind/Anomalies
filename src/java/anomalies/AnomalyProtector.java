@@ -49,7 +49,7 @@ public class AnomalyProtector extends Block {
       this.itemCapacity = 10;
       this.destructible = true;
       this.health = 400;
-      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.polcim, 50, Items.silicon, 50, Items.titanium, 20, Items.plastanium, 20}));
+      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.polcim, 50, Items.silicon, 50, Items.titanium, 20, AnomalyMod.quartz, 20}));
       this.consumePower(1.5F);
       this.buildType = () -> new ProtectorBuild();
    }

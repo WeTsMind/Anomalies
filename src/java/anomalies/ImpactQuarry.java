@@ -58,6 +58,8 @@ public class ImpactQuarry extends Block {
    public boolean hammerOnTop = false;
    /** > 0: each strike needs this much power, stored in a buffer (consumePowerBuffered) that the grid fills between strikes */
    public float powerPerStrike = 0.0F;
+   /** false: no strikes (the laser quarry mines continuously), so no strike progress bar */
+   public boolean strikeMode = true;
    /** quarry: region = frame, -top = still top part. Jackhammer: -bottom under everything, -hammer the rhombus that
     *  rises before each strike, region = frame drawn over it. */
    public TextureRegion topRegion, bottomRegion, hammerRegion;
@@ -143,7 +145,7 @@ public class ImpactQuarry extends Block {
          () -> Core.bundle.format("anomalies.quarry.fuel", b.fuelTotal(), FUEL_CAPACITY),
          () -> b.fuelItem() == null ? Pal.remove : Pal.ammo,
          () -> b.fuelTotal() / (float)FUEL_CAPACITY));
-      this.addBar("anomalies-quarry-progress", (QuarryBuild b) -> new Bar(
+      if (this.strikeMode) this.addBar("anomalies-quarry-progress", (QuarryBuild b) -> new Bar(
          () -> Core.bundle.format("anomalies.quarry.strike", (int)(b.progress * 100.0F)),
          () -> Pal.accent,
          () -> b.progress));
@@ -164,6 +166,36 @@ public class ImpactQuarry extends Block {
          if (this.oreOf(t) != null) return true;
       }
       return false;
+   }
+
+   /** While placing: like the vanilla drills, the mining speed over the block and, to its left, the icons of every ore it will mine. */
+   @Override
+   public void drawPlace(int x, int y, int rotation, boolean valid) {
+      super.drawPlace(x, y, rotation, valid);
+      Tile tile = mindustry.Vars.world.tile(x, y);
+      if (tile == null) return;
+      tile.getLinkedTilesAs(this, tmpTiles);
+      Seq<Item> found = new Seq<>();
+      float speed = 0.0F;
+      for (Tile t : tmpTiles) {
+         Item i = this.oreOf(t);
+         if (i == null) continue;
+         if (!found.contains(i)) found.add(i);
+         speed += this.rates.get(i, 0.0F) / (this.size * this.size);
+      }
+      if (found.isEmpty()) return;
+      float width = this.drawPlaceText(Core.bundle.formatFloat("bar.drillspeed", speed, 2), x, y, valid);
+      float s = mindustry.Vars.iconSmall / 4.0F;
+      float dy = y * 8.0F + this.offset + this.size * 8.0F / 2.0F + 5.0F;
+      float dx = x * 8.0F + this.offset - width / 2.0F - 4.0F;
+      for (int k = found.size - 1; k >= 0; k--) {
+         Item i = found.get(k);
+         Draw.mixcol(Color.darkGray, 1.0F);
+         Draw.rect(i.fullIcon, dx, dy - 1.0F, s, s);
+         Draw.reset();
+         Draw.rect(i.fullIcon, dx, dy, s, s);
+         dx -= s + 1.0F;
+      }
    }
 
    public class QuarryBuild extends Building {

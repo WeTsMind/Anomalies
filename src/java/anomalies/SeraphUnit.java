@@ -80,21 +80,47 @@ public class SeraphUnit extends UnitType {
       this.trailScl = 0.5F;
       this.outlines = false;
 
-      // no guns: a repair beam from the nose that heals damaged allied buildings and units on its own (10 blocks, 30 hp/s)
+      // the two shoulder guns stay as decoration only: drawn where they were, but they never fire
+      Weapon gun = new Weapon("anomalies-seraph-gun");
+      gun.x = 3.5F;
+      gun.y = 3.125F;
+      gun.mirror = true;
+      gun.rotate = false;
+      gun.layerOffset = -0.002F; // under the hull (above the wings), like the front guns of the Nestor
+      gun.noAttack = true;
+      gun.controllable = false;
+      gun.aiControllable = false;
+      gun.autoTarget = false;
+      gun.display = false;
+      gun.useAttackRange = false;
+      gun.bullet = new BulletType() {{
+         this.damage = 0.0F;
+      }};
+      this.weapons.add(gun);
+
+      // no shooting: the yellow repair beam of the Erekir core units (Evoke's settings): aimed by the player like a gun,
+      // repairs buildings only. It turns towards the cursor by itself, since the Seraph doesn't face where it aims.
       RepairBeamWeapon beam = new RepairBeamWeapon("");
       beam.x = 0.0F;
       beam.y = 4.0F;
       beam.shootY = 0.0F;
       beam.mirror = false;
       beam.rotate = true;
-      beam.rotateSpeed = 20.0F; // aims on its own, whichever way the Seraph faces
-      beam.repairSpeed = 0.5F;
-      beam.fractionRepairSpeed = 0.002F;
-      beam.beamWidth = 0.6F;
+      beam.rotateSpeed = 20.0F;
+      beam.widthSinMag = 0.11F;
+      beam.reload = 20.0F;
+      beam.beamWidth = 0.7F;
+      beam.repairSpeed = 3.1F;
+      beam.fractionRepairSpeed = 0.06F;
+      beam.shootCone = 15.0F;
+      beam.targetUnits = false;
       beam.targetBuildings = true;
-      beam.targetUnits = true;
+      beam.autoTarget = false;
+      beam.controllable = true;
+      beam.laserColor = Pal.accent;
+      beam.healColor = Pal.accent;
       beam.bullet = new BulletType() {{
-         this.maxRange = 80.0F;
+         this.maxRange = 60.0F;
       }};
       this.weapons.add(beam);
    }

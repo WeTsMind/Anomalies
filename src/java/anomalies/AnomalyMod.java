@@ -63,6 +63,7 @@ public class AnomalyMod extends Mod {
    public static Block impactQuarry;
    public static Block jackhammerDrill;
    public static Block autoImpactDrill;
+   public static Block laserQuarry;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -83,7 +84,6 @@ public class AnomalyMod extends Mod {
       tzinch = new TzinchBlock("tzinch-block");
       projector = new RiftProjector("rift-projector");
       command = new CommandBlock2("command-block");
-      wallBreaker = new WallBreaker("wall-breaker");
       hunter = new AnomalyHunter("hunter");
       polcim = new Item("polcim", Color.valueOf("5aa8ff")) {
          {
@@ -195,7 +195,13 @@ public class AnomalyMod extends Mod {
             this.craftEffect = mindustry.content.Fx.smeltsmoke;
             this.ambientSound = mindustry.gen.Sounds.loopSmelter;
             this.ambientSoundVolume = 0.07F;
-            this.drawer = new DrawMulti(new DrawDefault(), new DrawFlame(Color.valueOf("ffef99")), new DrawRegion("-glass"));
+            // smaller flame than the smelter's (max ~2.7 world units), so it stays inside the glass (inner part ~3 units from the centre)
+            DrawFlame flame = new DrawFlame(Color.valueOf("ffef99"));
+            flame.flameRadius = 2.0F;
+            flame.flameRadiusMag = 0.6F;
+            flame.flameRadiusIn = 1.2F;
+            flame.flameRadiusInMag = 0.4F;
+            this.drawer = new DrawMulti(new DrawDefault(), flame, new DrawRegion("-glass"));
          }
       };
       // the silicon smelter and graphite press take chondrite in place of coal
@@ -309,6 +315,20 @@ public class AnomalyMod extends Mod {
          this.rates.put(AnomalyMod.quartz, 0.78F);
          this.rates.put(Items.scrap, 0.55F);
          this.rates.put(Items.titanium, 0.30F);
+      }};
+      // created after ruby and quartz exist: its cost uses them
+      wallBreaker = new WallBreaker("wall-breaker");
+      // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;
+      // mines continuously on 60 power units/second
+      laserQuarry = new LaserQuarry("laser-quarry") {{
+         this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{
+            AnomalyMod.quartz, 20, AnomalyMod.ruby, 20, Items.lead, 50, Items.copper, 35, Items.graphite, 30, Items.silicon, 20}));
+         this.rates.clear();
+         for (arc.struct.ObjectFloatMap.Entry<Item> e : ((ImpactQuarry)AnomalyMod.impactQuarry).rates.entries()) {
+            this.rates.put(e.key, Math.round((e.value + 0.22F) * 100.0F) / 100.0F);
+         }
+         this.rates.put(AnomalyMod.tratat, 0.56F);
+         this.consumePower(1.0F);
       }};
    }
 
