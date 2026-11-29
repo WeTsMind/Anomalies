@@ -28,6 +28,8 @@ public class RiftProjector extends Block {
    public TextureRegion arrowGlowRegion;
    static final float chargeTime = 600.0F;
    static final float reach = 30.0F;
+   /** one polcim lasts this many ticks of work (10 s) */
+   static final float POLCIM_TIME = 600.0F;
 
    public RiftProjector(String var1) {
       super(var1);
@@ -38,8 +40,11 @@ public class RiftProjector extends Block {
       this.hasPower = true;
       this.destructible = true;
       this.health = 250;
-      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{Items.silicon, 50, Items.titanium, 30}));
-      this.consumePower(1.5F);
+      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.quartz, 20, Items.lead, 50, Items.copper, 30, Items.silicon, 30}));
+      // 200 power units per second, and it only works while fed with polcim: 1 polcim burnt every 10 s of work
+      this.consumePower(200.0F / 60.0F);
+      this.consumeItem(AnomalyMod.polcim, 1);
+      this.itemCapacity = 10;
       this.buildType = () -> new RiftBuild();
    }
 
@@ -78,8 +83,16 @@ public class RiftProjector extends Block {
          return this.charge >= 600.0F;
       }
 
+      /** ticks of work since the last polcim was burnt */
+      float fuelTimer;
+
       public void updateTile() {
-         float var1 = this.power.status;
+         // efficiency is 0 without polcim or without power, else the power satisfaction
+         float var1 = this.efficiency;
+         if (var1 > 0.01F && (this.fuelTimer += Time.delta) >= POLCIM_TIME) {
+            this.fuelTimer = 0.0F;
+            this.consume();
+         }
          if (var1 > 0.01F) {
             this.charge = Math.min(600.0F, this.charge + Time.delta * var1);
          } else {
@@ -96,6 +109,7 @@ public class RiftProjector extends Block {
                float var7 = var5 - var3;
                this.proj = new MirrorAnomaly(8.0F, (float)Math.sqrt((double)(var6 * var6 + var7 * var7)) / 2.0F);
                this.proj.team = this.team;
+               this.proj.passChance = 0.08F; // 8% of the bullets go through the projection
                this.proj.rotation = (float)Math.toDegrees(Math.atan2((double)(-var6), (double)var7));
                this.proj.x = (var2 + var4) / 2.0F;
                this.proj.y = (var3 + var5) / 2.0F;
@@ -122,7 +136,7 @@ public class RiftProjector extends Block {
             Draw.blend(Blending.additive);
 
             // glow over the bright parts of the sprite, same idea as the protector's star
-            float powered = this.power == null ? 0.0F : Mathf.clamp(this.power.status);
+            float powered = Mathf.clamp(this.efficiency);
             this.glowFade = Mathf.lerpDelta(this.glowFade, powered, 0.03F);
             float fade = this.glowFade * this.glowFade * (3.0F - 2.0F * this.glowFade);
             if (this.glowFade > 0.01F) {

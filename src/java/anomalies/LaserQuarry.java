@@ -148,7 +148,7 @@ public class LaserQuarry extends ImpactQuarry {
          if (this.warmup > 0.001F) {
             // the laser: a plain glowing purple point in the middle, pulsing
             float pulse = Mathf.absin(Time.time, 5.0F, 1.0F);
-            Draw.z(Layer.effect);
+            Draw.z(Layer.turret + 1.0F); // over the blocks, but under every unit (ground, legged/crawling and flying)
             Draw.color(laserColor, this.warmup * (0.55F + 0.35F * pulse));
             Fill.circle(this.x, this.y, (2.2F + 0.9F * pulse) * this.warmup);
             Draw.color(laserCore, this.warmup);

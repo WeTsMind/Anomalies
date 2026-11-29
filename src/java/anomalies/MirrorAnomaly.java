@@ -23,6 +23,10 @@ public class MirrorAnomaly extends Anomaly {
    static final int M = 6;
    static final int B = 2;
    public Team team;
+   /** chance that a bullet goes through instead of bouncing (the rift projector's projection: 8%); rolled once per bullet */
+   public float passChance = 0.0F;
+   /** bullets already rolled through this mirror */
+   final arc.struct.IntSet passed = new arc.struct.IntSet();
    final float hw;
    final float hh;
    final float[] lw;
@@ -142,6 +146,18 @@ public class MirrorAnomaly extends Anomaly {
       return var5;
    }
 
+   /** true: this bullet goes through (rolled once, when it first touches the mirror) */
+   boolean passes(Bullet b) {
+      if (this.passChance <= 0.0F) return false;
+      if (this.passed.contains(b.id)) return true;
+      if (Mathf.chance(this.passChance)) {
+         if (this.passed.size > 512) this.passed.clear();
+         this.passed.add(b.id);
+         return true;
+      }
+      return false;
+   }
+
    void handle(Bullet var1, float var2, float var3) {
       if (!AnomalyManager.reflected.contains(var1.id)) {
          if (var1.type.speed > 0.01F) {
@@ -153,6 +169,7 @@ public class MirrorAnomaly extends Anomaly {
             float var24 = var1.y - this.y;
             float var25 = this.clip(var21 * var2 + var22 * var3, -var21 * var3 + var22 * var2, var23 * var2 + var24 * var3, -var23 * var3 + var24 * var2);
             if (var25 >= 0.0F) {
+               if (this.passes(var1)) return;
                AnomalyManager.reflect(var1);
                this.ripple(var19 + (var1.x - var19) * var25, var20 + (var1.y - var20) * var25);
             }
@@ -182,6 +199,7 @@ public class MirrorAnomaly extends Anomaly {
             float var11 = var7 - this.y;
             float var12 = this.clip(var8 * var2 + var9 * var3, -var8 * var3 + var9 * var2, var10 * var2 + var11 * var3, -var10 * var3 + var11 * var2);
             if (!(var12 < 0.0F)) {
+               if (this.passes(var1)) return;
                float var13 = var1.x + (var6 - var1.x) * var12;
                float var14 = var1.y + (var7 - var1.y) * var12;
                float var15 = 2.0F * (this.rotation + 90.0F) - var5;

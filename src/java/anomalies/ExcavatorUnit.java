@@ -221,7 +221,9 @@ public class ExcavatorUnit extends UnitType {
    public ExcavatorUnit(String name) {
       super(name);
       this.constructor = ElevationMoveUnit::create; // levitates like the Elude; still blocked by walls like any ground unit
-      this.controller = u -> !this.playerControllable || (u.team.isAI() && !u.team.rules().rtsAi) ? this.aiController.get() : new ExcavatorAI();
+      // an enemy (AI team) excavator digs its own way to the core (ExcavatorRaidAI); a player's one takes orders (ExcavatorAI)
+      this.controller = u -> !this.playerControllable ? this.aiController.get()
+         : (u.team.isAI() && !u.team.rules().rtsAi) ? new ExcavatorRaidAI() : new ExcavatorAI();
       this.alwaysUnlocked = true;
       this.flying = false;
       this.hovering = true;
@@ -291,7 +293,7 @@ public class ExcavatorUnit extends UnitType {
       State s = state(unit);
 
       // the terrain wall in front of the saws (if any); the commanded one is preferred when the saws touch it
-      Tile cutTile = unit.controller() instanceof ExcavatorAI ? ((ExcavatorAI)unit.controller()).cutTile : null;
+      Tile cutTile = unit.controller() instanceof WallCutter ? ((WallCutter)unit.controller()).cutTile() : null;
       Tile wall = null;
       for (int i = 0; i < SAW.length; i++) {
          for (float ex = 0.5F; ex <= 1.01F; ex += 0.5F) {
@@ -447,27 +449,77 @@ public class ExcavatorUnit extends UnitType {
       float skipTimer, pickTimer;
       /** it has reached cutTile once: from then on it never gives the tile up, it only walks back when pushed away */
       boolean arrived;
+      float stuckX, stuckY, stuckTime;
 
       void setCut(Tile t) {
          if (t != this.cutTile) this.arrived = false;
          this.cutTile = t;
       }
 
+      /** a tunnel being dug to an unreachable target: the tiles from the start to the target (array indices), null = none */
+      arc.struct.IntSeq tunnel;
+      Tile tunnelGoal;
+      /** the tunnel ends on a wall (the order was to cut that wall): nothing to walk to after it */
+      boolean tunnelToWall;
+
+      /** plans a tunnel to the tile through the walls in between and starts on its first wall; false = no way at all */
+      boolean startTunnel(Tile goal, boolean toWall) {
+         arc.struct.IntSeq path = DigPaths.tunnel(this.unit, goal);
+         if (path == null) return false;
+         this.tunnel = path;
+         this.tunnelGoal = goal;
+         this.tunnelToWall = toWall;
+         this.cutTile = null;
+         this.stand = null;
+         this.advanceTunnel();
+         return true;
+      }
+
+      /** the next wall of the tunnel, cut from the tunnel tile before it; when none are left, walk on to the target */
+      void advanceTunnel() {
+         for (int i = 1; i < this.tunnel.size; i++) {
+            Tile w = DigPaths.tile(this.tunnel.get(i));
+            if (terrainWall(w)) {
+               this.setCut(w);
+               this.stand = DigPaths.tile(this.tunnel.get(i - 1));
+               super.commandPosition(new Vec2(this.stand.worldx(), this.stand.worldy()), false);
+               return;
+            }
+         }
+         Tile goal = this.tunnelGoal;
+         boolean toWall = this.tunnelToWall;
+         this.tunnel = null;
+         this.tunnelGoal = null;
+         this.stand = null;
+         if (!toWall && goal != null) super.commandPosition(new Vec2(goal.worldx(), goal.worldy()), false);
+      }
+
       @Override
       public void commandPosition(Vec2 pos, boolean stopWhenInRange) {
          this.zone = null;
          this.stand = null;
+         this.tunnel = null;
          Tile t = pos == null ? null : Vars.world.tileWorld(pos.x, pos.y);
+         if (t != null) DigPaths.flood(this.unit);
          if (terrainWall(t)) {
-            // the wall is the target: the unit walks to the free tile next to it and cuts it
+            // the wall is the target: the unit walks to a free tile next to it that it can reach, and cuts it.
+            // When no side can be reached, it digs a tunnel to the wall
+            if (!Vars.headless) Fx.attackCommand.at(t.worldx(), t.worldy()); // the same red mark as an attack order
             this.cutTile = t;
             this.arrived = false;
-            Tile st = this.standTile(t, null);
+            Tile st = this.standTile(t, null, true);
+            if (st != null) {
+               super.commandPosition(new Vec2(st.worldx(), st.worldy()), false);
+               return;
+            }
+            if (this.startTunnel(t, true)) return;
+            st = this.standTile(t, null, false);
             super.commandPosition(st != null ? new Vec2(st.worldx(), st.worldy()) : pos, false);
-            if (!Vars.headless) Fx.attackCommand.at(t.worldx(), t.worldy()); // the same red mark as an attack order
             return;
          }
          this.cutTile = null;
+         // a free place it cannot walk to (closed in by walls): it digs a tunnel there
+         if (t != null && !DigPaths.reached(t) && DigPaths.free(this.unit, t) && this.startTunnel(t, false)) return;
          super.commandPosition(pos, stopWhenInRange);
       }
 
@@ -476,6 +528,7 @@ public class ExcavatorUnit extends UnitType {
          this.cutTile = null;
          this.stand = null;
          this.zone = null;
+         this.tunnel = null;
          super.commandTarget(moveTo, stopAtTarget);
       }
 
@@ -484,6 +537,7 @@ public class ExcavatorUnit extends UnitType {
          this.cutTile = null;
          this.stand = null;
          this.zone = null;
+         this.tunnel = null;
          super.clearCommands();
       }
 
@@ -496,6 +550,7 @@ public class ExcavatorUnit extends UnitType {
          this.group = null;
          this.cutTile = null;
          this.stand = null;
+         this.tunnel = null;
          this.lastCut = null;
          this.skip.clear();
          this.pickTimer = 0.0F;
@@ -525,6 +580,7 @@ public class ExcavatorUnit extends UnitType {
       /** takes the next wall of the zone: free, reachable from a free side, away from the other diggers, next to its own lane */
       Tile pick() {
          Seq<Unit> mates = this.mates();
+         DigPaths.flood(this.unit); // only walls with a side it can walk to: a wall behind buildings or other walls is skipped
          Zone z = this.zone;
          float best = Float.MAX_VALUE;
          Tile bestTile = null, bestStand = null;
@@ -545,7 +601,7 @@ public class ExcavatorUnit extends UnitType {
                   if (d < 4.0F) crowd += (4.0F - d) * Vars.tilesize * 6.0F; // keep away from the others: own lanes
                }
                if (taken) continue;
-               Tile st = this.standTile(t, mates);
+               Tile st = this.standTile(t, mates, true);
                if (st == null) continue;
                float score = this.unit.dst(st) + crowd;
                if (this.lastCut != null) {
@@ -568,20 +624,41 @@ public class ExcavatorUnit extends UnitType {
             this.skipTimer = 0.0F;
             this.skip.clear();
          }
-         if (this.cutTile != null) return;
+         if (this.cutTile != null || this.tunnel != null) return;
          if ((this.pickTimer -= Time.delta) > 0.0F) return;
          this.pickTimer = 20.0F;
          Tile t = this.pick();
          if (t == null) {
-            if (!this.zone.hasWalls()) this.zone = null; // all cleared: done
+            if (!this.zone.hasWalls()) {
+               this.zone = null; // all cleared: done
+               return;
+            }
+            // walls are left but none can be walked up to (closed in): tunnel to the nearest one
+            Tile near = null;
+            float best = Float.MAX_VALUE;
+            for (int x = this.zone.x1; x <= this.zone.x2; x++) {
+               for (int y = this.zone.y1; y <= this.zone.y2; y++) {
+                  Tile w = Vars.world.tile(x, y);
+                  if (!terrainWall(w) || this.skip.contains(w.pos())) continue;
+                  float d = this.unit.dst2(w.worldx(), w.worldy());
+                  if (d < best) {
+                     best = d;
+                     near = w;
+                  }
+               }
+            }
+            if (near != null && !this.startTunnel(near, true)) this.skip.add(near.pos());
             return;
          }
          this.setCut(t);
          super.commandPosition(new Vec2(this.stand.worldx(), this.stand.worldy()), false);
       }
 
-      /** the free (passable) tile next to the wall that is closest to the unit; with mates, not one another excavator stands on */
-      Tile standTile(Tile wall, Seq<Unit> mates) {
+      /**
+       * The free (passable) tile next to the wall that is closest to the unit; with mates, not one another excavator stands on.
+       * reach: only a tile it can walk to (read from the last {@link DigPaths#flood}).
+       */
+      Tile standTile(Tile wall, Seq<Unit> mates, boolean reach) {
          Tile best = null;
          float bestScore = Float.MAX_VALUE;
          for (int dx = -1; dx <= 1; dx++) {
@@ -589,6 +666,7 @@ public class ExcavatorUnit extends UnitType {
                if (dx == 0 && dy == 0) continue;
                Tile n = Vars.world.tile(wall.x + dx, wall.y + dy);
                if (n == null || n.solid() || !this.unit.canPass(n.x, n.y)) continue;
+               if (reach && !DigPaths.reached(n)) continue;
                if (mates != null) {
                   boolean taken = false;
                   for (Unit m : mates) {
@@ -617,6 +695,7 @@ public class ExcavatorUnit extends UnitType {
             this.stand = null;
             this.pickTimer = 0.0F;
          }
+         if (this.tunnel != null && this.cutTile == null) this.advanceTunnel();
          if (this.zone != null) this.updateZone();
          // when several units are sent together, the formation would spread them away from the wall: every excavator goes
          // straight to its own place next to the wall instead
@@ -626,6 +705,22 @@ public class ExcavatorUnit extends UnitType {
          if (this.cutTile != null && this.targetPos != null && this.commandQueue.isEmpty()
             && this.unit.within(this.cutTile.worldx(), this.cutTile.worldy(), this.workDist())) {
             this.targetPos = null;
+         }
+         // stuck on the way to a wall (the way got closed, or the game's path leads only as close as it can): after 3 s without
+         // moving a tile, the walk counts as over, so the checks below take another wall or dig a tunnel
+         if (this.cutTile != null && this.targetPos != null && this.commandQueue.isEmpty()) {
+            if (this.unit.within(this.stuckX, this.stuckY, Vars.tilesize)) {
+               if ((this.stuckTime += Time.delta) > 180.0F) {
+                  this.stuckTime = 0.0F;
+                  this.targetPos = null;
+               }
+            } else {
+               this.stuckX = this.unit.x;
+               this.stuckY = this.unit.y;
+               this.stuckTime = 0.0F;
+            }
+         } else {
+            this.stuckTime = 0.0F;
          }
          super.defaultBehavior();
          if (this.cutTile != null && this.targetPos == null) {
@@ -639,10 +734,14 @@ public class ExcavatorUnit extends UnitType {
                   this.pickTimer = 0.0F;
                   return;
                }
+               if (this.zone == null && this.tunnel == null && !near && CUT.get(this.cutTile.pos(), 0.0F) <= 0.0F) {
+                  // a single wall order whose path ended far from the wall (blocked since): dig a tunnel to it instead
+                  if (this.startTunnel(this.cutTile, true)) return;
+               }
                this.arrived = true;
             } else if (!this.unit.within(this.cutTile.worldx(), this.cutTile.worldy(), Vars.tilesize * 3.5F + this.unit.hitSize / 2.0F)) {
                // pushed away from its wall (by the other excavators): walk back to it, the wall stays its own
-               Tile st = this.stand != null ? this.stand : this.standTile(this.cutTile, null);
+               Tile st = this.stand != null ? this.stand : this.standTile(this.cutTile, null, false);
                if (st != null) {
                   super.commandPosition(new Vec2(st.worldx(), st.worldy()), false);
                   return;

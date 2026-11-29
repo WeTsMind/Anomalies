@@ -64,6 +64,8 @@ public class AnomalyMod extends Mod {
    public static Block jackhammerDrill;
    public static Block autoImpactDrill;
    public static Block laserQuarry;
+   public static Block stash;
+   public static Block geothermalPlant;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -82,7 +84,6 @@ public class AnomalyMod extends Mod {
 
    public void loadContent() {
       tzinch = new TzinchBlock("tzinch-block");
-      projector = new RiftProjector("rift-projector");
       command = new CommandBlock2("command-block");
       hunter = new AnomalyHunter("hunter");
       polcim = new Item("polcim", Color.valueOf("5aa8ff")) {
@@ -318,6 +319,33 @@ public class AnomalyMod extends Mod {
       }};
       // created after ruby and quartz exist: its cost uses them
       wallBreaker = new WallBreaker("wall-breaker");
+      // stash: a 2x2 storage for 400 items (each kind), like the vanilla container; the CELL layer (stash-team) is
+      // tinted with the team colour, its shading kept
+      stash = new mindustry.world.blocks.storage.StorageBlock("stash") {
+         {
+            this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 50, AnomalyMod.gold, 40}));
+            this.size = 2;
+            this.health = 400;
+            this.itemCapacity = 400;
+            this.scaledHealth = 55.0F;
+            this.buildType = () -> new StorageBuild() {
+               @Override
+               public void draw() {
+                  Draw.rect(this.block.region, this.x, this.y);
+                  if (this.block.teamRegion != null && this.block.teamRegion.found()) {
+                     Draw.color(this.team.color);
+                     Draw.rect(this.block.teamRegion, this.x, this.y);
+                     Draw.color();
+                  }
+               }
+            };
+         }
+      };
+      // geothermal power plant: power by the heat of the floor (like the thermal generator), 110/s at 100%;
+      // created after quartz exists: its cost uses it
+      geothermalPlant = new GeothermalPlant("geothermal-plant");
+      // created after polcim exists: it is fed with polcim
+      projector = new RiftProjector("rift-projector");
       // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;
       // mines continuously on 60 power units/second
       laserQuarry = new LaserQuarry("laser-quarry") {{
