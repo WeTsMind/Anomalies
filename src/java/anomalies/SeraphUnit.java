@@ -18,6 +18,8 @@ import mindustry.content.Fx;
 import mindustry.content.Items;
 import mindustry.core.Renderer;
 import mindustry.entities.bullet.BasicBulletType;
+import mindustry.entities.bullet.BulletType;
+import mindustry.type.weapons.RepairBeamWeapon;
 import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
 import mindustry.gen.UnitEntity;
@@ -58,7 +60,7 @@ public class SeraphUnit extends UnitType {
       this.accel = 0.07F;
       this.drag = 0.06F;
       this.hitSize = 14.0F;
-      this.rotateSpeed = 4.0F;
+      this.rotateSpeed = 10.0F;
       this.omniMovement = false;
       this.faceTarget = false;
       this.buildSpeed = 0.8F;
@@ -78,32 +80,23 @@ public class SeraphUnit extends UnitType {
       this.trailScl = 0.5F;
       this.outlines = false;
 
-      // two small guns on the shoulders of the hull: they fire in turn (1, 2, 1, 2) every 0.5 s, each one every 1 s.
-      // The shot is the Cutter shard sprite with a trail, flying straight in the direction of the unit.
-      Weapon gun = new Weapon("anomalies-seraph-gun");
-      gun.x = 3.5F;
-      gun.y = 3.125F;
-      gun.shootY = 1.9F;
-      gun.mirror = true;
-      gun.alternate = true;
-      gun.rotate = false;
-      gun.layerOffset = -0.002F; // under the hull (above the wings), like the front guns of the Nestor
-      gun.reload = 60.0F;
-      gun.recoil = 1.0F;
-      gun.recoilTime = 10.0F;
-      gun.shootCone = 20.0F;
-      gun.ejectEffect = Fx.none;
-      gun.shootSound = ModSounds.cutterShot();
-      WreckBullet shell = new WreckBullet(5.0F, 10.0F, Color.valueOf("ffd27f"));
-      shell.spriteName = "anomalies-cutter-shard"; // just the shard sprite with a trail, flying straight ahead
-      shell.spin = false;
-      shell.spriteScale = 1.1F;
-      shell.hitSize = 4.0F;
-      shell.trailLength = 9;
-      shell.trailWidth = 1.2F;
-      shell.lifetime = 30.0F;
-      gun.bullet = shell;
-      this.weapons.add(gun);
+      // no guns: a repair beam from the nose that heals damaged allied buildings and units on its own (10 blocks, 30 hp/s)
+      RepairBeamWeapon beam = new RepairBeamWeapon("");
+      beam.x = 0.0F;
+      beam.y = 4.0F;
+      beam.shootY = 0.0F;
+      beam.mirror = false;
+      beam.rotate = true;
+      beam.rotateSpeed = 20.0F; // aims on its own, whichever way the Seraph faces
+      beam.repairSpeed = 0.5F;
+      beam.fractionRepairSpeed = 0.002F;
+      beam.beamWidth = 0.6F;
+      beam.targetBuildings = true;
+      beam.targetUnits = true;
+      beam.bullet = new BulletType() {{
+         this.maxRange = 80.0F;
+      }};
+      this.weapons.add(beam);
    }
 
    /** The cell colour: the plain team colour, same as the team details of the Ophan. */

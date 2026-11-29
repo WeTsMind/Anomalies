@@ -95,10 +95,12 @@ public class ImpactQuarry extends Block {
       this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.goldNugget, 20, Items.copper, 30, Items.graphite, 10}));
       this.rates.put(Items.copper, 0.75F);
       this.rates.put(Items.lead, 0.77F);
-      this.rates.put(Items.sand, 0.65F);
-      this.rates.put(Items.coal, 0.65F);
+      this.rates.put(Items.sand, 0.90F);
+      this.rates.put(Items.coal, 0.90F);
+      if (AnomalyMod.chondrite != null) this.rates.put(AnomalyMod.chondrite, 0.90F);
+      if (AnomalyMod.quartz != null) this.rates.put(AnomalyMod.quartz, 0.90F);
       this.rates.put(Items.titanium, 0.85F);
-      this.rates.put(Items.scrap, 0.55F);
+      this.rates.put(Items.scrap, 0.70F);
       this.rates.put(AnomalyMod.gold, 0.75F);
       this.rates.put(AnomalyMod.polcim, 0.80F);
       this.rates.put(AnomalyMod.ruby, 0.68F);
@@ -302,6 +304,23 @@ public class ImpactQuarry extends Block {
          }
          dust.at(this.x, this.y);
          Effect.shake(1.2F, 8.0F, this.x, this.y);
+      }
+
+      /** On hover: the mined ore's icon in the top left corner, like the vanilla drills (one icon per ore, in a row, when it sits on several). */
+      @Override
+      public void drawSelect() {
+         super.drawSelect();
+         if (this.ores == null) this.countOres();
+         float s = mindustry.Vars.iconSmall / 4.0F;
+         float dx = this.x - ImpactQuarry.this.size * 8.0F / 2.0F;
+         float dy = this.y + ImpactQuarry.this.size * 8.0F / 2.0F;
+         for (int k = 0; k < this.ores.length; k++) {
+            float ix = dx + k * (s + 1.0F);
+            Draw.mixcol(Color.darkGray, 1.0F);
+            Draw.rect(this.ores[k].fullIcon, ix, dy - 1.0F, s, s);
+            Draw.reset();
+            Draw.rect(this.ores[k].fullIcon, ix, dy, s, s);
+         }
       }
 
       @Override

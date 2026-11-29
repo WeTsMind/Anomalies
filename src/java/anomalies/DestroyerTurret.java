@@ -46,7 +46,7 @@ public class DestroyerTurret extends ItemTurret {
       this.size = 2;
       this.health = 900;
       this.outlineIcon = false; // the sprites have their own outline
-      this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 120, Items.graphite, 60, Items.silicon, 40}));
+      this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20}));
       this.reload = 33.0F; // 0.55 s
       this.range = 80.0F; // 10 blocks
       this.rotateSpeed = 5.0F;

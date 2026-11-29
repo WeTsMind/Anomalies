@@ -9,6 +9,7 @@ import arc.math.Angles;
 import mindustry.content.Liquids;
 import mindustry.entities.Effect;
 import mindustry.world.draw.DrawDefault;
+import mindustry.world.draw.DrawFlame;
 import mindustry.world.draw.DrawLiquidTile;
 import mindustry.world.draw.DrawMulti;
 import mindustry.world.draw.DrawRegion;
@@ -30,6 +31,8 @@ import mindustry.world.Block;
 import mindustry.world.blocks.environment.Floor;
 import mindustry.world.blocks.environment.OreBlock;
 import mindustry.world.blocks.units.UnitFactory;
+import mindustry.world.consumers.ConsumeItems;
+import arc.struct.Seq;
 
 public class AnomalyMod extends Mod {
    public static Block tzinch;
@@ -45,6 +48,13 @@ public class AnomalyMod extends Mod {
    public static Block goldOre;
    public static Item ruby;
    public static Block rubyOre;
+   public static Item chondrite;
+   public static Block chondriteOre;
+   public static Block thermalSeparator;
+   public static Item quartz;
+   public static Block quartzOre;
+   public static Block quartzGrinder;
+   public static Block siliconFurnace;
    public static Liquid liquidGold;
    public static Item goldNugget;
    public static Item stone;
@@ -121,6 +131,94 @@ public class AnomalyMod extends Mod {
       rubyOre = new OreBlock("ruby-ore", ruby);
       ((Floor)rubyOre).variants = 2;
       // not in the editor's noise generation: ruby deposits are hexagons, laid by RubyOre when a new map starts
+      // carbonaceous chondrite: a second coal, same stats as vanilla coal (hardness 2, burns like coal); ore sprite carbonaceous-chondrite-ore1
+      chondrite = new Item("carbonaceous-chondrite", Color.valueOf("2e1919")) {
+         {
+            this.hardness = Items.coal.hardness;
+            this.flammability = Items.coal.flammability;
+            this.explosiveness = Items.coal.explosiveness;
+            this.radioactivity = Items.coal.radioactivity;
+            this.charge = Items.coal.charge;
+            this.cost = Items.coal.cost;
+            this.buildable = false;
+         }
+      };
+      chondriteOre = new OreBlock("carbonaceous-chondrite-ore", chondrite);
+      ((Floor)chondriteOre).variants = 1;
+      ((OreBlock)chondriteOre).oreDefault = true;
+      ((OreBlock)chondriteOre).oreThreshold = 0.85F;
+      ((OreBlock)chondriteOre).oreScale = 25.0F;
+      // quartz: a plain ore item for now (no recipes yet), hardness 2 like coal; ore sprites quartz-ore1..3, item sprite quartz.png
+      quartz = new Item("quartz", Color.valueOf("d1cdca")) {
+         {
+            this.hardness = 2;
+            this.cost = 0.7F;
+         }
+      };
+      quartzOre = new OreBlock("quartz-ore", quartz);
+      ((Floor)quartzOre).variants = 3;
+      ((OreBlock)quartzOre).oreDefault = true;
+      ((OreBlock)quartzOre).oreThreshold = 0.86F;
+      ((OreBlock)quartzOre).oreScale = 24.0F;
+      // quartz grinder: 5 quartz -> 3 sand every 5 seconds, no power; drawn bottom (Layer 2), the fan (Layer 3) spinning
+      // counter-clockwise only while it works, then the frame (Layer 1) on top
+      quartzGrinder = new GenericCrafter("quartz-grinder") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 10, Items.lead, 20}));
+            this.size = 1;
+            this.health = 80;
+            this.craftTime = 300.0F;
+            this.itemCapacity = 10;
+            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.quartz, 5}));
+            this.outputItem = new ItemStack(Items.sand, 3);
+            this.craftEffect = mindustry.content.Fx.pulverize;
+            this.updateEffect = mindustry.content.Fx.pulverizeSmall;
+            this.updateEffectChance = 0.03F;
+            this.ambientSound = mindustry.gen.Sounds.loopGrind;
+            this.ambientSoundVolume = 0.025F;
+            // positive rotation = counter-clockwise in Mindustry
+            this.drawer = new DrawMulti(new DrawRegion("-bottom"), new DrawRegion("-rotator", 2.0F, true), new DrawDefault());
+         }
+      };
+      // silicon furnace: 3 chondrite + 2 sand -> 1 silicon every second, 40 power units/second; a flame like the silicon smelter's
+      // burns under the glass while it works (-top is an empty sprite, so DrawFlame draws only the flame and its light)
+      siliconFurnace = new GenericCrafter("silicon-furnace") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.graphite, 10, Items.lead, 30, Items.copper, 15}));
+            this.size = 2;
+            this.health = 200;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 10;
+            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.chondrite, 3, Items.sand, 2}));
+            this.consumePower(40.0F / 60.0F);
+            this.outputItem = new ItemStack(Items.silicon, 1);
+            this.craftEffect = mindustry.content.Fx.smeltsmoke;
+            this.ambientSound = mindustry.gen.Sounds.loopSmelter;
+            this.ambientSoundVolume = 0.07F;
+            this.drawer = new DrawMulti(new DrawDefault(), new DrawFlame(Color.valueOf("ffef99")), new DrawRegion("-glass"));
+         }
+      };
+      // the silicon smelter and graphite press take chondrite in place of coal
+      acceptChondrite(Blocks.siliconSmelter);
+      acceptChondrite(Blocks.graphitePress);
+      // thermal separator: 2 chondrite -> 1 graphite every second, 35 power units/second;
+      // a flame like the silicon smelter's burns over the rhombus while it works (-top = the rhombus, drawn by DrawFlame with the glow)
+      thermalSeparator = new GenericCrafter("thermal-separator") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 60, Items.lead, 25}));
+            this.size = 2;
+            this.health = 200;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 10;
+            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.chondrite, 2}));
+            this.consumePower(35.0F / 60.0F);
+            this.outputItem = new ItemStack(Items.graphite, 1);
+            this.craftEffect = mindustry.content.Fx.smeltsmoke;
+            this.ambientSound = mindustry.gen.Sounds.loopSmelter;
+            this.ambientSoundVolume = 0.07F;
+            this.drawer = new DrawMulti(new DrawDefault(), new DrawRegion("-rhombus"), new DrawFlame(Color.valueOf("ffef99")));
+         }
+      };
       // liquid gold: for now just a liquid (colour taken from its sprite)
       liquidGold = new Liquid("liquid-gold", Color.valueOf("ffd27f")) {
          {
@@ -173,13 +271,12 @@ public class AnomalyMod extends Mod {
       };
 
       // impact quarry: after the ores and gold nuggets, it mines them and costs nuggets
-      // runs on power instead of fuel: 50 power units per strike, gathered in its buffer between strikes
+      // runs on power instead of fuel: 50 power units per 10 s strike, drawn steadily (5/s); without power the charge and the hammer stop
       impactQuarry = new ImpactQuarry("impact-quarry") {{
          this.needsFuel = false;
          // the rhombus cut out of the middle (impact-quarry-hammer) rises before each strike, over the arms
          this.hammerOnTop = true;
-         this.powerPerStrike = 50.0F;
-         this.consumePowerBuffered(50.0F);
+         this.consumePower(50.0F / ImpactQuarry.STRIKE_TIME);
       }};
       // jackhammer drill: the same strikes, split ore and effects, but no fuel, slower, cheap, and its rhombus hammer rises before each strike
       jackhammerDrill = new ImpactQuarry("jackhammer-drill") {{
@@ -192,13 +289,15 @@ public class AnomalyMod extends Mod {
          this.rates.put(AnomalyMod.gold, 0.20F);
          this.rates.put(Items.sand, 0.60F);
          this.rates.put(Items.coal, 0.60F);
+         this.rates.put(AnomalyMod.chondrite, 0.60F);
+         this.rates.put(AnomalyMod.quartz, 0.60F);
          this.rates.put(Items.scrap, 0.50F);
       }};
       // automatic impact drill: like the jackhammer drill (no fuel, rising hammer), faster and takes titanium
       autoImpactDrill = new ImpactQuarry("auto-impact-drill") {{
          this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 30, Items.graphite, 15}));
          this.needsFuel = false;
-         this.hammerOnTop = true;
+         this.hammerOnTop = false; // the hammer sits under the body (Layer 2), over the base
          this.health = 220;
          this.rates.clear();
          this.rates.put(Items.lead, 0.45F);
@@ -206,6 +305,8 @@ public class AnomalyMod extends Mod {
          this.rates.put(AnomalyMod.gold, 0.35F);
          this.rates.put(Items.sand, 0.78F);
          this.rates.put(Items.coal, 0.78F);
+         this.rates.put(AnomalyMod.chondrite, 0.78F);
+         this.rates.put(AnomalyMod.quartz, 0.78F);
          this.rates.put(Items.scrap, 0.55F);
          this.rates.put(Items.titanium, 0.30F);
       }};
@@ -222,6 +323,27 @@ public class AnomalyMod extends Mod {
       }
 
       addGoldenRatio();
+   }
+
+   /** Replaces the coal in a vanilla block's item input with "coal or carbonaceous chondrite" (same amount); the other items stay as they were. */
+   static void acceptChondrite(Block block) {
+      final ConsumeItems[] old = new ConsumeItems[1];
+      block.removeConsumers(c -> {
+         if (c instanceof ConsumeItems && old[0] == null) {
+            old[0] = (ConsumeItems)c;
+            return true;
+         }
+         return false;
+      });
+      if (old[0] == null) return;
+      Seq<ItemStack> rest = new Seq<>();
+      int coal = 0;
+      for (ItemStack s : old[0].items) {
+         if (s.item == Items.coal) coal = s.amount;
+         else rest.add(s);
+      }
+      if (rest.any()) block.consumeItems(rest.toArray(ItemStack.class));
+      if (coal > 0) block.consume(new ConsumeItemEither(coal, Items.coal, chondrite));
    }
 
    static void addGoldenRatio() {
