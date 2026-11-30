@@ -4,6 +4,7 @@ import arc.Core;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
+import arc.math.Interp;
 import arc.math.Mathf;
 import arc.math.geom.Geometry;
 import arc.util.Eachable;
@@ -49,7 +50,16 @@ public class CryoMixer extends GenericCrafter {
       {{0, -1}, {1, -1}}
    };
 
-   public TextureRegion legsRegion, tankRegion, liquidRegion, bodyRegion, glareRegion;
+   /** centres of the legs (name-leg0..5, sprite layer 3) from the sprite centre, upright, in sprite pixels, +y up */
+   static final float[] LEG_X = {-25.5F, 23.5F, -34.0F, 32.5F, -25.5F, 23.5F};
+   static final float[] LEG_Y = {42.0F, 42.0F, 0.0F, 0.0F, -42.0F, -42.0F};
+   /** folded legs sit this far out (fraction of the final offset): hidden under the body */
+   static final float FOLDED = 0.45F;
+   /** ticks the unfolding takes */
+   static final float UNFOLD_TIME = 60.0F;
+
+   public TextureRegion[] legRegions = new TextureRegion[6];
+   public TextureRegion tankRegion, liquidRegion, bodyRegion, glareRegion;
    public Part part;
 
    public CryoMixer(String name) {
@@ -79,7 +89,7 @@ public class CryoMixer extends GenericCrafter {
    @Override
    public void load() {
       super.load();
-      this.legsRegion = Core.atlas.find(this.name + "-legs");
+      for (int i = 0; i < 6; i++) this.legRegions[i] = Core.atlas.find(this.name + "-leg" + i);
       this.tankRegion = Core.atlas.find(this.name + "-tank");
       this.liquidRegion = Core.atlas.find(this.name + "-liquid");
       this.bodyRegion = Core.atlas.find(this.name + "-body");
@@ -91,46 +101,62 @@ public class CryoMixer extends GenericCrafter {
       return new TextureRegion[]{this.region};
    }
 
-   /** the sprite is drawn upright when the third row is on top; turned with the rotation otherwise */
-   static float spriteAngle(int rotation) {
-      return rotation * 90.0F - 90.0F;
+   /**
+    * Only two positions: an odd rotation stands upright (third row on top, the sprite as drawn), an even one lies on
+    * its side (third row on the right, the sprite turned and mirrored).
+    */
+   static boolean vertical(int rotation) {
+      return Mathf.mod(rotation, 2) == 1;
+   }
+
+   static int[][] partsOf(int rotation) {
+      return PARTS[vertical(rotation) ? 1 : 0];
+   }
+
+   /** centre of the whole 2x3 sprite: half a tile past the 2x2 centre, towards the third row */
+   static float centerX(float x, int rotation) {
+      return x + (vertical(rotation) ? 0.0F : 4.0F);
+   }
+
+   static float centerY(float y, int rotation) {
+      return y + (vertical(rotation) ? 4.0F : 0.0F);
+   }
+
+   /** draws one sprite layer upright, or on its side: turned a quarter and mirrored horizontally */
+   static void drawLayer(TextureRegion r, float x, float y, int rotation) {
+      if (vertical(rotation)) {
+         Draw.rect(r, x, y);
+      } else {
+         float w = r.width * Draw.scl * Draw.xscl, h = r.height * Draw.scl * Draw.yscl;
+         Draw.rect(r, x, y, -w, h, -90.0F);
+      }
    }
 
    /** the third row's tiles must be free too */
    @Override
    public boolean canPlaceOn(Tile tile, Team team, int rotation) {
       if (!super.canPlaceOn(tile, team, rotation)) return false;
-      for (int[] o : PARTS[Mathf.mod(rotation, 4)]) {
+      for (int[] o : partsOf(rotation)) {
          if (!Build.validPlace(this.part, team, tile.x + o[0], tile.y + o[1], 0, false)) return false;
       }
       return true;
    }
 
    @Override
-   public void drawPlace(int x, int y, int rotation, boolean valid) {
-      super.drawPlace(x, y, rotation, valid);
-      Draw.color(valid ? Pal.accent : Pal.remove);
-      Lines.stroke(1.0F);
-      for (int[] o : PARTS[Mathf.mod(rotation, 4)]) {
-         Lines.square((x + o[0]) * Vars.tilesize, (y + o[1]) * Vars.tilesize, Vars.tilesize / 2.0F);
-      }
-      Draw.reset();
-   }
-
-   @Override
    public void drawPlanRegion(BuildPlan plan, Eachable<BuildPlan> list) {
-      int r = Mathf.mod(plan.rotation, 4);
-      Draw.rect(this.region, plan.drawx() + Geometry.d4x(r) * 4.0F, plan.drawy() + Geometry.d4y(r) * 4.0F, spriteAngle(r));
+      drawLayer(this.region, centerX(plan.drawx(), plan.rotation), centerY(plan.drawy(), plan.rotation), plan.rotation);
    }
 
    public class CryoMixerBuild extends GenericCrafterBuild {
       /** 0 = the tank holds plain water, 1 = it has all turned into cryofluid */
       public float mix;
+      /** 0 = legs folded under the body, 1 = unfolded; a freshly built mixer starts at 0 */
+      public float unfold;
       float partTimer;
 
       /** places the missing parts of the third row (after it is built, after loading, after the editor) */
       public void ensureParts() {
-         for (int[] o : PARTS[Mathf.mod(this.rotation, 4)]) {
+         for (int[] o : partsOf(this.rotation)) {
             Tile t = Vars.world.tile(this.tile.x + o[0], this.tile.y + o[1]);
             if (t == null) continue;
             if (t.build instanceof Part.PartBuild) {
@@ -154,7 +180,7 @@ public class CryoMixer extends GenericCrafter {
       @Override
       public void onRemoved() {
          super.onRemoved();
-         for (int[] o : PARTS[Mathf.mod(this.rotation, 4)]) {
+         for (int[] o : partsOf(this.rotation)) {
             Tile t = Vars.world.tile(this.tile.x + o[0], this.tile.y + o[1]);
             if (t != null && t.build instanceof Part.PartBuild && ((Part.PartBuild)t.build).link == this.pos()) t.setAir();
          }
@@ -168,6 +194,7 @@ public class CryoMixer extends GenericCrafter {
       @Override
       public void updateTile() {
          super.updateTile();
+         this.unfold = Math.min(1.0F, this.unfold + Time.delta / UNFOLD_TIME);
          this.partTimer += Time.delta;
          if (this.partTimer >= 30.0F) {
             this.partTimer = 0.0F;
@@ -181,19 +208,28 @@ public class CryoMixer extends GenericCrafter {
 
       @Override
       public void draw() {
-         int r = Mathf.mod(this.rotation, 4);
-         float cx = this.x + Geometry.d4x(r) * 4.0F, cy = this.y + Geometry.d4y(r) * 4.0F, ang = spriteAngle(r);
+         int r = this.rotation;
+         float cx = centerX(this.x, r), cy = centerY(this.y, r);
          float water = this.liquids.get(Liquids.water), cryo = this.liquids.get(Liquids.cryofluid);
          float fill = Mathf.clamp(Math.max(water, cryo) / CryoMixer.this.liquidCapacity * 2.0F);
-         Draw.rect(CryoMixer.this.legsRegion, cx, cy, ang);
-         Draw.rect(CryoMixer.this.tankRegion, cx, cy, ang);
+         // the legs slide out from under the body, with a small overshoot at the end
+         float p = FOLDED + (1.0F - FOLDED) * Interp.swingOut.apply(Mathf.clamp(this.unfold));
+         boolean up = vertical(r);
+         for (int i = 0; i < 6; i++) {
+            TextureRegion lr = CryoMixer.this.legRegions[i];
+            if (lr == null || !lr.found()) continue;
+            // on its side the sprite is mirrored and turned a quarter clockwise: (x, y) -> (y, x)
+            float lx = (up ? LEG_X[i] : LEG_Y[i]) / 4.0F * p, ly = (up ? LEG_Y[i] : LEG_X[i]) / 4.0F * p;
+            drawLayer(lr, cx + lx, cy + ly, r);
+         }
+         drawLayer(CryoMixer.this.tankRegion, cx, cy, r);
          if (fill > 0.001F) {
             Draw.color(Tmp.c1.set(Liquids.water.color).lerp(Liquids.cryofluid.color, this.mix), fill * 0.9F);
-            Draw.rect(CryoMixer.this.liquidRegion, cx, cy, ang);
+            drawLayer(CryoMixer.this.liquidRegion, cx, cy, r);
             Draw.color();
          }
-         Draw.rect(CryoMixer.this.bodyRegion, cx, cy, ang);
-         Draw.rect(CryoMixer.this.glareRegion, cx, cy, ang);
+         drawLayer(CryoMixer.this.bodyRegion, cx, cy, r);
+         drawLayer(CryoMixer.this.glareRegion, cx, cy, r);
          Draw.reset();
       }
 
@@ -207,6 +243,8 @@ public class CryoMixer extends GenericCrafter {
       public void read(Reads read, byte revision) {
          super.read(read, revision);
          this.mix = read.f();
+         // a mixer loaded from a save stands with its legs already out
+         this.unfold = 1.0F;
       }
    }
 
