@@ -63,6 +63,23 @@ public class QuartzBridge extends ItemBridge {
       return dx * dx + dy * dy <= this.range * this.range;
    }
 
+   /**
+    * Its own link check (not the vanilla one): the other tile is a quartz bridge of the same team inside the circle, at any
+    * angle; checkDouble: the other one does not already link back to this one.
+    */
+   @Override
+   public boolean linkValid(Tile tile, Tile other, boolean checkDouble) {
+      if (tile == null || other == null || tile == other) return false;
+      if (!this.positionsValid(tile.x, tile.y, other.x, other.y)) return false;
+      if (other.block() != this || !(other.build instanceof ItemBridgeBuild)) return false;
+      if (tile.block() == this) {
+         if (other.team() != tile.team()) return false;
+      } else if (tile.block() instanceof ItemBridge) {
+         return false;
+      }
+      return !checkDouble || ((ItemBridgeBuild)other.build).link != tile.pos();
+   }
+
    /** direction 0..3 (right, up, left, down) closest to the line from (x1,y1) to (x2,y2) */
    static int sector(float x1, float y1, float x2, float y2) {
       return Mathf.mod(Math.round(Angles.angle(x1, y1, x2, y2) / 90.0F), 4);
@@ -91,6 +108,28 @@ public class QuartzBridge extends ItemBridge {
    }
 
    public class QuartzBridgeBuild extends ItemBridgeBuild {
+      /**
+       * Tapping another quartz bridge while this one is selected: links to it at any angle inside the circle (tapping the
+       * linked one again unlinks; when the other one links to this one, the link is turned around).
+       */
+      @Override
+      public boolean onConfigureBuildTapped(Building other) {
+         if (other == this) {
+            this.deselect();
+            return false;
+         }
+         if (other instanceof ItemBridgeBuild && other.block == this.block && ((ItemBridgeBuild)other).link == this.pos()) {
+            this.configure(other.pos());
+            other.configure(-1);
+            return false;
+         }
+         if (other != null && QuartzBridge.this.linkValid(this.tile, other.tile)) {
+            this.configure(this.link == other.pos() ? -1 : other.pos());
+            return false;
+         }
+         return true;
+      }
+
       @Override
       public void drawConfigure() {
          float sel = this.block.size * Vars.tilesize / 2.0F + 2.0F;
