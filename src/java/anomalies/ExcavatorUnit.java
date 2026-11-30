@@ -231,7 +231,7 @@ public class ExcavatorUnit extends UnitType {
       this.health = 600.0F;
       this.armor = 4.0F;
       this.speed = 0.55F;
-      this.hitSize = 12.0F;
+      this.hitSize = 8.0F; // 1 tile
       this.rotateSpeed = 4.0F;
       this.engineSize = 0.0F;
       this.outlines = false;
@@ -494,20 +494,76 @@ public class ExcavatorUnit extends UnitType {
          if (!toWall && goal != null) super.commandPosition(new Vec2(goal.worldx(), goal.worldy()), false);
       }
 
+      /**
+       * The order it holds back with, because more excavators on that job would only get in the way (every free side of
+       * the wall is taken, or a mate already digs that tunnel); null = not waiting. It stays where it is and checks again
+       * every half second: when a side frees up or the tunnel is done, it carries the order out.
+       */
+      Vec2 waitPos;
+      /** the order it waits with was a wall to cut (when the wall is gone, the job is done and it stops waiting) */
+      boolean waitWall;
+      float waitTimer;
+      /** the order is checked again (from waiting): no new red mark */
+      boolean recheck;
+
+      /** another wall cutter of the team already works on this job: cuts the wall / digs a tunnel to it (or to near this tile) */
+      boolean busyOn(Tile t, boolean wall) {
+         for (Unit m : this.mates()) {
+            if (m == this.unit || m.dead()) continue;
+            ExcavatorAI o = ai(m);
+            if (o == null) {
+               if (wall && cutOf(m) == t) return true;
+               continue;
+            }
+            if (o.waitPos != null) continue;
+            if (wall && (o.cutTile == t || o.tunnelGoal == t)) return true;
+            if (!wall && o.tunnel != null && o.tunnelGoal != null && Math.abs(o.tunnelGoal.x - t.x) + Math.abs(o.tunnelGoal.y - t.y) <= 2) return true;
+         }
+         return false;
+      }
+
+      /** holds back with the order: stops where it is, out of the others' way */
+      void waitWith(Vec2 pos, boolean wall) {
+         this.waitPos = pos.cpy();
+         this.waitWall = wall;
+         this.waitTimer = 0.0F;
+         this.cutTile = null;
+         this.stand = null;
+         this.tunnel = null;
+         this.tunnelGoal = null;
+         this.targetPos = null;
+         this.attackTarget = null;
+         this.group = null;
+      }
+
       @Override
       public void commandPosition(Vec2 pos, boolean stopWhenInRange) {
          this.zone = null;
          this.stand = null;
          this.tunnel = null;
+         this.waitPos = null;
          Tile t = pos == null ? null : Vars.world.tileWorld(pos.x, pos.y);
          if (t != null) DigPaths.flood(this.unit);
          if (terrainWall(t)) {
             // the wall is the target: the unit walks to a free tile next to it that it can reach, and cuts it.
             // When no side can be reached, it digs a tunnel to the wall
-            if (!Vars.headless) Fx.attackCommand.at(t.worldx(), t.worldy()); // the same red mark as an attack order
+            if (!Vars.headless && !this.recheck) Fx.attackCommand.at(t.worldx(), t.worldy()); // the same red mark as an attack order
             this.cutTile = t;
             this.arrived = false;
-            Tile st = this.standTile(t, null, true);
+            // a side no other excavator has taken: several on one wall cut it faster, one side each
+            Tile st = this.standTile(t, this.mates(), true);
+            if (st != null) {
+               this.stand = st;
+               super.commandPosition(new Vec2(st.worldx(), st.worldy()), false);
+               return;
+            }
+            // every side it can reach is taken by the ones already cutting this wall (or they dig the tunnel to it):
+            // one more would only get in the way, so it waits
+            if (this.busyOn(t, true)) {
+               this.waitWith(pos, true);
+               return;
+            }
+            st = this.standTile(t, null, true);
             if (st != null) {
                super.commandPosition(new Vec2(st.worldx(), st.worldy()), false);
                return;
@@ -518,13 +574,39 @@ public class ExcavatorUnit extends UnitType {
             return;
          }
          this.cutTile = null;
-         // a free place it cannot walk to (closed in by walls): it digs a tunnel there
-         if (t != null && !DigPaths.reached(t) && DigPaths.free(this.unit, t) && this.startTunnel(t, false)) return;
+         // a free place it cannot walk to (closed in by walls): it digs a tunnel there. A tunnel is one tile wide, so
+         // when a mate already digs it, this one waits and walks through once it is open
+         if (t != null && !DigPaths.reached(t) && DigPaths.free(this.unit, t)) {
+            if (this.busyOn(t, false)) {
+               this.waitWith(pos, false);
+               return;
+            }
+            if (this.startTunnel(t, false)) return;
+         }
          super.commandPosition(pos, stopWhenInRange);
+      }
+
+      /** while waiting: every half second, checks the order again */
+      void updateWait() {
+         if ((this.waitTimer += Time.delta) < 30.0F) return;
+         this.waitTimer = 0.0F;
+         Vec2 p = this.waitPos;
+         Tile t = Vars.world.tileWorld(p.x, p.y);
+         if (this.waitWall && !terrainWall(t)) {
+            this.waitPos = null; // the others have cut it out: the job is done
+            return;
+         }
+         this.recheck = true;
+         try {
+            this.commandPosition(p, false);
+         } finally {
+            this.recheck = false;
+         }
       }
 
       @Override
       public void commandTarget(Teamc moveTo, boolean stopAtTarget) {
+         this.waitPos = null;
          this.cutTile = null;
          this.stand = null;
          this.zone = null;
@@ -534,6 +616,7 @@ public class ExcavatorUnit extends UnitType {
 
       @Override
       public void clearCommands() {
+         this.waitPos = null;
          this.cutTile = null;
          this.stand = null;
          this.zone = null;
@@ -548,6 +631,7 @@ public class ExcavatorUnit extends UnitType {
          this.targetPos = null;
          this.attackTarget = null;
          this.group = null;
+         this.waitPos = null;
          this.cutTile = null;
          this.stand = null;
          this.tunnel = null;
@@ -633,6 +717,14 @@ public class ExcavatorUnit extends UnitType {
                this.zone = null; // all cleared: done
                return;
             }
+            // nothing free to take while the mates of this zone still cut or dig: one more would only get in their way,
+            // so it waits here and tries again (a wall or a side frees up when they cut theirs out)
+            for (Unit m : this.mates()) {
+               ExcavatorAI o = ai(m);
+               if (m == this.unit || m.dead()) continue;
+               if (o == null ? (cutOf(m) != null && this.zone.contains(cutOf(m)))
+                  : (o.zone == this.zone && (o.cutTile != null || o.tunnel != null))) return;
+            }
             // walls are left but none can be walked up to (closed in): tunnel to the nearest one
             Tile near = null;
             float best = Float.MAX_VALUE;
@@ -671,7 +763,8 @@ public class ExcavatorUnit extends UnitType {
                   boolean taken = false;
                   for (Unit m : mates) {
                      ExcavatorAI o = ai(m);
-                     if (m != this.unit && o != null && o.stand == n) taken = true;
+                     // taken: another one stands there (the body is 1 tile wide, so neighbouring tiles are both usable)
+                     if (m != this.unit && o != null && o.stand == n && o.waitPos == null) taken = true;
                   }
                   if (taken) continue;
                }
@@ -694,6 +787,13 @@ public class ExcavatorUnit extends UnitType {
             this.cutTile = null;
             this.stand = null;
             this.pickTimer = 0.0F;
+         }
+         if (this.waitPos != null) {
+            this.updateWait();
+            if (this.waitPos != null) {
+               super.defaultBehavior();
+               return;
+            }
          }
          if (this.tunnel != null && this.cutTile == null) this.advanceTunnel();
          if (this.zone != null) this.updateZone();

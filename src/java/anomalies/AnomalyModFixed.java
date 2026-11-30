@@ -2,7 +2,9 @@ package anomalies;
 
 import arc.util.Log;
 import mindustry.Vars;
+import mindustry.content.Items;
 import mindustry.ctype.ContentType;
+import mindustry.type.ItemStack;
 import mindustry.ctype.MappableContent;
 import mindustry.type.UnitType;
 import mindustry.world.Block;
@@ -183,6 +185,27 @@ public class AnomalyModFixed extends AnomalyModGolden {
          CrocusUnit.addPlan(crocus);
       } catch (Throwable var9) {
          Log.err(var9);
+      }
+
+      // the ground factory builds the Excavator and the Laser crusher
+      try {
+         addGroundPlan(excavator, 1200.0F, ItemStack.with(new Object[]{Items.titanium, 20, Items.silicon, 40, Items.copper, 20, Items.lead, 10}));
+         addGroundPlan(laserCrusher, 1500.0F, ItemStack.with(new Object[]{AnomalyMod.ruby, 20, Items.silicon, 20, Items.lead, 80, Items.copper, 30}));
+      } catch (Throwable e) {
+         Log.err(e);
+      }
+   }
+
+   /** adds a unit to the ground factory (after the content is initialised, so the item filter and capacity are raised by hand) */
+   static void addGroundPlan(mindustry.type.UnitType unit, float time, ItemStack[] cost) {
+      if (unit == null || !(mindustry.content.Blocks.groundFactory instanceof mindustry.world.blocks.units.UnitFactory)) return;
+      mindustry.world.blocks.units.UnitFactory f = (mindustry.world.blocks.units.UnitFactory)mindustry.content.Blocks.groundFactory;
+      f.plans.add(new mindustry.world.blocks.units.UnitFactory.UnitPlan(unit, time, cost));
+      for (ItemStack s : cost) {
+         int id = s.item.id;
+         if (f.itemFilter != null && id < f.itemFilter.length) f.itemFilter[id] = true;
+         if (f.capacities != null && id < f.capacities.length) f.capacities[id] = Math.max(f.capacities[id], s.amount * 2);
+         f.itemCapacity = Math.max(f.itemCapacity, s.amount * 2);
       }
    }
 

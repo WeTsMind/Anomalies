@@ -48,7 +48,12 @@ public class QuartzBridge extends ItemBridge {
       super.load();
       this.bridgeRegion = Core.atlas.find(this.name + "-bridge");
       this.arrowRegion = Core.atlas.find(this.name + "-arrow");
+      this.baseRegion = Core.atlas.find(this.name + "-base");
+      this.topRegion = Core.atlas.find(this.name + "-top");
    }
+
+   /** layer 1 (base with the cross) and layer 2 (the ring); the bridge strip goes between them */
+   public TextureRegion baseRegion, topRegion;
 
    /** any tile inside the circle of radius `range` (tile centres), except the tile itself */
    @Override
@@ -105,7 +110,10 @@ public class QuartzBridge extends ItemBridge {
 
       @Override
       public void draw() {
-         Draw.rect(this.block.region, this.x, this.y);
+         Draw.rect(QuartzBridge.this.baseRegion, this.x, this.y);
+         // the ring (layer 2) lies over the bridge strip, on both ends (every bridge draws its own ring)
+         Draw.z(Layer.power + 0.1F);
+         Draw.rect(QuartzBridge.this.topRegion, this.x, this.y);
          Draw.z(Layer.power);
          Tile other = Vars.world.tile(this.link);
          if (!QuartzBridge.this.linkValid(this.tile, other) || Mathf.zero(Renderer.bridgeOpacity)) {
@@ -116,8 +124,8 @@ public class QuartzBridge extends ItemBridge {
          float ang = Angles.angle(this.x, this.y, ox, oy);
          Draw.alpha(Renderer.bridgeOpacity);
          Lines.stroke(QuartzBridge.this.bridgeWidth);
-         Tmp.v1.set(ox, oy).sub(this.x, this.y).setLength(Vars.tilesize / 2.0F);
-         Lines.line(QuartzBridge.this.bridgeRegion, this.x + Tmp.v1.x, this.y + Tmp.v1.y, ox - Tmp.v1.x, oy - Tmp.v1.y, false);
+         // the strip runs centre to centre and goes in under the rings
+         Lines.line(QuartzBridge.this.bridgeRegion, this.x, this.y, ox, oy, false);
 
          // running arrows along the bridge, between the two blocks
          float len = Mathf.dst(this.x, this.y, ox, oy) - Vars.tilesize;
