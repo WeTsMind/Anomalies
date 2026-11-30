@@ -19,6 +19,7 @@ import mindustry.content.Liquids;
 import mindustry.entities.units.BuildPlan;
 import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
 import mindustry.type.Category;
 import mindustry.type.Item;
@@ -215,6 +216,9 @@ public class CryoMixer extends GenericCrafter {
          // the legs slide out from under the body, with a small overshoot at the end
          float p = FOLDED + (1.0F - FOLDED) * Interp.swingOut.apply(Mathf.clamp(this.unfold));
          boolean up = vertical(r);
+         // under every block (the neighbours too), above the floor
+         float z = Draw.z();
+         Draw.z(Layer.block - 0.1F);
          for (int i = 0; i < 6; i++) {
             TextureRegion lr = CryoMixer.this.legRegions[i];
             if (lr == null || !lr.found()) continue;
@@ -222,6 +226,7 @@ public class CryoMixer extends GenericCrafter {
             float lx = (up ? LEG_X[i] : LEG_Y[i]) / 4.0F * p, ly = (up ? LEG_Y[i] : LEG_X[i]) / 4.0F * p;
             drawLayer(lr, cx + lx, cy + ly, r);
          }
+         Draw.z(z);
          drawLayer(CryoMixer.this.tankRegion, cx, cy, r);
          if (fill > 0.001F) {
             Draw.color(Tmp.c1.set(Liquids.water.color).lerp(Liquids.cryofluid.color, this.mix), fill * 0.9F);

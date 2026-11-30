@@ -68,6 +68,9 @@ public class AnomalyMod extends Mod {
    public static Block geothermalPlant;
    public static Block quartzBridge;
    public static Block cryoMixer;
+   public static Block waterHeater;
+   public static Item quartzGlass;
+   public static Block quartzFurnace;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -350,6 +353,34 @@ public class AnomalyMod extends Mod {
       quartzBridge = new QuartzBridge("quartz-bridge-conveyor");
       // cryofluid mixer: quartz + ruby + water + power -> cryofluid
       cryoMixer = new CryoMixer("cryo-mixer");
+      // water heater: melts ice / snowy ice / snow into water with power
+      waterHeater = new WaterHeater("water-heater");
+      // quartz glass and the quartz furnace: 2 quartz -> 1 quartz glass every second, 20 power units/second;
+      // the orange stripes (-heat) glow while it works
+      quartzGlass = new Item("quartz-glass", Color.valueOf("dcdad8")) {
+         {
+            this.cost = 1.0F;
+         }
+      };
+      quartzFurnace = new GenericCrafter("quartz-furnace") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.graphite, 20, Items.lead, 30}));
+            this.size = 2;
+            this.health = 200;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 10;
+            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.quartz, 2}));
+            this.consumePower(20.0F / 60.0F);
+            this.outputItem = new ItemStack(AnomalyMod.quartzGlass, 1);
+            this.craftEffect = mindustry.content.Fx.smeltsmoke;
+            this.ambientSound = mindustry.gen.Sounds.loopSmelter;
+            this.ambientSoundVolume = 0.07F;
+            mindustry.world.draw.DrawGlowRegion heat = new mindustry.world.draw.DrawGlowRegion("-heat");
+            heat.color = Color.valueOf("ff8a3d");
+            heat.alpha = 0.9F;
+            this.drawer = new DrawMulti(new DrawDefault(), heat);
+         }
+      };
       // created after polcim exists: it is fed with polcim
       projector = new RiftProjector("rift-projector");
       // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;
