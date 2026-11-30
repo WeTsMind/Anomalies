@@ -66,6 +66,7 @@ public class AnomalyMod extends Mod {
    public static Block laserQuarry;
    public static Block stash;
    public static Block geothermalPlant;
+   public static Block quartzBridge;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -344,6 +345,8 @@ public class AnomalyMod extends Mod {
       // geothermal power plant: power by the heat of the floor (like the thermal generator), 110/s at 100%;
       // created after quartz exists: its cost uses it
       geothermalPlant = new GeothermalPlant("geothermal-plant");
+      // quartz bridge conveyor: links to any quartz bridge within 5 tiles, at any angle; 15 items/s
+      quartzBridge = new QuartzBridge("quartz-bridge-conveyor");
       // created after polcim exists: it is fed with polcim
       projector = new RiftProjector("rift-projector");
       // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;
