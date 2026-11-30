@@ -33,8 +33,12 @@ public class QuartzBridge extends ItemBridge {
    public QuartzBridge(String name) {
       super(name);
       this.requirements(Category.distribution, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.quartz, 1, Items.lead, 1}));
-      this.range = 5;
-      this.transportTime = 60.0F / 15.0F; // one item every 4 ticks = 15 items/second
+      this.range = 6;
+      this.transportTime = 60.0F / 12.0F; // one item every 5 ticks = 12 items/second
+      // the vanilla bridge turns power on (for the phase conveyor); this one needs none, so power nodes don't link to it
+      this.hasPower = false;
+      this.connectedPower = false;
+      this.conductivePower = false;
       this.bridgeWidth = 6.0F;
       this.arrowSpacing = 6.0F;
       this.fadeIn = false;
