@@ -19,6 +19,7 @@ import mindustry.content.Liquids;
 import mindustry.entities.units.BuildPlan;
 import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
 import mindustry.type.Category;
@@ -61,7 +62,7 @@ public class CryoMixer extends GenericCrafter {
 
    public TextureRegion[] legRegions = new TextureRegion[6];
    public TextureRegion tankRegion, liquidRegion, bodyRegion, glareRegion;
-   public Part part;
+   public MultiPart part;
 
    public CryoMixer(String name) {
       super(name);
@@ -84,7 +85,7 @@ public class CryoMixer extends GenericCrafter {
       this.consumeLiquid(Liquids.water, 3.0F / 60.0F);
       this.consumePower(40.0F / 60.0F);
       this.buildType = () -> new CryoMixerBuild();
-      this.part = new Part(name + "-part");
+      this.part = new MultiPart(name + "-part");
    }
 
    @Override
@@ -136,11 +137,8 @@ public class CryoMixer extends GenericCrafter {
    /** the third row's tiles must be free too */
    @Override
    public boolean canPlaceOn(Tile tile, Team team, int rotation) {
-      if (!super.canPlaceOn(tile, team, rotation)) return false;
-      for (int[] o : partsOf(rotation)) {
-         if (!Build.validPlace(this.part, team, tile.x + o[0], tile.y + o[1], 0, false)) return false;
-      }
-      return true;
+      return super.canPlaceOn(tile, team, rotation) && this.part.canPlaceParts(tile, team, partsOf(rotation));
+
    }
 
    @Override
@@ -157,19 +155,7 @@ public class CryoMixer extends GenericCrafter {
 
       /** places the missing parts of the third row (after it is built, after loading, after the editor) */
       public void ensureParts() {
-         for (int[] o : partsOf(this.rotation)) {
-            Tile t = Vars.world.tile(this.tile.x + o[0], this.tile.y + o[1]);
-            if (t == null) continue;
-            if (t.build instanceof Part.PartBuild) {
-               Part.PartBuild p = (Part.PartBuild)t.build;
-               if (p.link == this.pos() || p.mixer() == null) p.attach(this);
-               continue;
-            }
-            if (t.build == null && (t.block() == Blocks.air || t.block().alwaysReplace) && !t.solid()) {
-               t.setBlock(CryoMixer.this.part, this.team, 0);
-               if (t.build instanceof Part.PartBuild) ((Part.PartBuild)t.build).attach(this);
-            }
-         }
+         CryoMixer.this.part.ensureParts(this, partsOf(this.rotation));
       }
 
       @Override
@@ -181,10 +167,7 @@ public class CryoMixer extends GenericCrafter {
       @Override
       public void onRemoved() {
          super.onRemoved();
-         for (int[] o : partsOf(this.rotation)) {
-            Tile t = Vars.world.tile(this.tile.x + o[0], this.tile.y + o[1]);
-            if (t != null && t.build instanceof Part.PartBuild && ((Part.PartBuild)t.build).link == this.pos()) t.setAir();
-         }
+         MultiPart.removeParts(this, partsOf(this.rotation));
       }
 
       @Override
@@ -212,7 +195,8 @@ public class CryoMixer extends GenericCrafter {
          int r = this.rotation;
          float cx = centerX(this.x, r), cy = centerY(this.y, r);
          float water = this.liquids.get(Liquids.water), cryo = this.liquids.get(Liquids.cryofluid);
-         float fill = Mathf.clamp(Math.max(water, cryo) / CryoMixer.this.liquidCapacity * 2.0F);
+         // how full the tank is: the liquid shows only as much as there is (not tied to whether it works)
+         float fill = Mathf.clamp((water + cryo) / CryoMixer.this.liquidCapacity);
          // the legs slide out from under the body, with a small overshoot at the end
          float p = FOLDED + (1.0F - FOLDED) * Interp.swingOut.apply(Mathf.clamp(this.unfold));
          boolean up = vertical(r);
@@ -229,8 +213,14 @@ public class CryoMixer extends GenericCrafter {
          Draw.z(z);
          drawLayer(CryoMixer.this.tankRegion, cx, cy, r);
          if (fill > 0.001F) {
-            Draw.color(Tmp.c1.set(Liquids.water.color).lerp(Liquids.cryofluid.color, this.mix), fill * 0.9F);
-            drawLayer(CryoMixer.this.liquidRegion, cx, cy, r);
+            // the moving liquid texture of vanilla tanks and conduits; the tank is exactly 1x2 tiles (8x16 units),
+            // its centre is a quarter unit off the sprite centre (upright: left, on its side: down)
+            TextureRegion frame = Vars.renderer.getFluidFrames()[0][Liquids.water.getAnimationFrame()];
+            Tmp.c1.set(Liquids.water.color).lerp(Liquids.cryofluid.color, this.mix).a(1.0F);
+            for (int i = -1; i <= 1; i += 2) {
+               float fx = up ? cx - 0.25F : cx + i * 4.0F, fy = up ? cy + i * 4.0F : cy - 0.25F;
+               Drawf.liquid(frame, fx, fy, fill, Tmp.c1);
+            }
             Draw.color();
          }
          drawLayer(CryoMixer.this.bodyRegion, cx, cy, r);
@@ -250,127 +240,6 @@ public class CryoMixer extends GenericCrafter {
          this.mix = read.f();
          // a mixer loaded from a save stands with its legs already out
          this.unfold = 1.0F;
-      }
-   }
-
-   /** a hidden 1x1 tile of the mixer's third row */
-   public static class Part extends Block {
-      public Part(String name) {
-         super(name);
-         this.size = 1;
-         this.health = 100;
-         this.solid = true;
-         this.update = true;
-         this.destructible = true;
-         this.breakable = false;
-         this.rebuildable = false;
-         this.hasItems = true;
-         this.hasLiquids = true;
-         this.liquidCapacity = 40.0F;
-         this.itemCapacity = 10;
-         this.buildVisibility = BuildVisibility.hidden;
-         this.inEditor = false;
-         this.squareSprite = false;
-         this.buildType = () -> new PartBuild();
-      }
-
-      public class PartBuild extends Building {
-         /** position of the mixer it belongs to */
-         public int link = -1;
-         CryoMixerBuild mixer;
-         float orphan;
-
-         void attach(CryoMixerBuild m) {
-            this.link = m.pos();
-            this.mixer = m;
-            // one shared stock: what comes in through a part is the mixer's, and its cryofluid flows out of the parts
-            this.items = m.items;
-            this.liquids = m.liquids;
-         }
-
-         CryoMixerBuild mixer() {
-            if (this.mixer == null || !this.mixer.isValid() || this.mixer.tile.build != this.mixer) {
-               this.mixer = null;
-               Building b = this.link == -1 ? null : Vars.world.build(this.link);
-               if (b instanceof CryoMixerBuild) this.attach((CryoMixerBuild)b);
-            }
-            return this.mixer;
-         }
-
-         @Override
-         public void updateTile() {
-            CryoMixerBuild m = this.mixer();
-            if (m == null) {
-               // the mixer is gone: the part goes too
-               this.orphan += Time.delta;
-               if (this.orphan > 60.0F) {
-                  Tile t = this.tile;
-                  Core.app.post(() -> { if (t.build == this) t.setAir(); });
-               }
-               return;
-            }
-            this.orphan = 0.0F;
-            this.dumpLiquid(Liquids.cryofluid, 2.0F);
-         }
-
-         @Override
-         public void draw() {
-            // the mixer draws the whole 2x3 sprite
-         }
-
-         @Override
-         public void damage(float amount) {
-            CryoMixerBuild m = this.mixer();
-            if (m != null) m.damage(amount);
-            else super.damage(amount);
-         }
-
-         @Override
-         public boolean canPickup() {
-            return false;
-         }
-
-         @Override
-         public boolean acceptItem(Building source, Item item) {
-            CryoMixerBuild m = this.mixer();
-            return m != null && source != m && m.acceptItem(source, item);
-         }
-
-         @Override
-         public void handleItem(Building source, Item item) {
-            CryoMixerBuild m = this.mixer();
-            if (m != null) m.handleItem(source, item);
-         }
-
-         @Override
-         public boolean acceptLiquid(Building source, Liquid liquid) {
-            CryoMixerBuild m = this.mixer();
-            return m != null && source != m && m.acceptLiquid(source, liquid);
-         }
-
-         @Override
-         public void handleLiquid(Building source, Liquid liquid, float amount) {
-            CryoMixerBuild m = this.mixer();
-            if (m != null) m.handleLiquid(source, liquid, amount);
-         }
-
-         @Override
-         public Building getLiquidDestination(Building from, Liquid liquid) {
-            CryoMixerBuild m = this.mixer();
-            return m != null ? m : this;
-         }
-
-         @Override
-         public void write(Writes write) {
-            super.write(write);
-            write.i(this.link);
-         }
-
-         @Override
-         public void read(Reads read, byte revision) {
-            super.read(read, revision);
-            this.link = read.i();
-         }
       }
    }
 }

@@ -89,9 +89,11 @@ public class WaterHeater extends AttributeCrafter {
       public void draw() {
          float w = this.warmup;
          Draw.rect(WaterHeater.this.baseRegion, this.x, this.y);
-         // water between the bottom part and the body, while it works
-         if (w > 0.001F) {
-            Draw.color(Liquids.water.color, w * 0.85F);
+         // water between the bottom part and the body: as see-through as the block is empty
+         // (follows how much water is stored, not whether it works, so it stays when the block fills up)
+         float fill = Mathf.clamp(this.liquids.get(Liquids.water) / WaterHeater.this.liquidCapacity);
+         if (fill > 0.001F) {
+            Draw.color(Liquids.water.color, fill);
             Draw.rect(WaterHeater.this.waterRegion, this.x, this.y);
             Draw.color();
          }

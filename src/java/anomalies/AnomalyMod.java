@@ -242,45 +242,19 @@ public class AnomalyMod extends Mod {
       // two plain items for now (no recipes yet)
       goldNugget = new Item("gold-nugget", Color.valueOf("ffd27f"));
       stone = new Item("stone", Color.valueOf("646469"));
-      // gold crucible: 5 gold -> 3 liquid gold + 10 stone per second, 150 power units/second (2.5 per tick), item capacity 20
-      goldCrucible = new GenericCrafter("gold-crucible") {
+      // quartz glass (made in the quartz furnace); created here because the gold crucible's cost uses it
+      quartzGlass = new Item("quartz-glass", Color.valueOf("dcdad8")) {
          {
-            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.graphite, 50, Items.titanium, 50, Items.silicon, 40}));
-            this.size = 2;
-            this.health = 300;
-            this.craftTime = 60.0F;
-            this.itemCapacity = 20;
-            this.liquidCapacity = 20.0F;
-            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.gold, 5}));
-            this.consumePower(2.5F);
-            this.outputItem = new ItemStack(AnomalyMod.stone, 10);
-            this.outputLiquids = LiquidStack.with(new Object[]{AnomalyMod.liquidGold, 3.0F / 60.0F});
-            // heat glow of the yellow star + black smoke while it works
-            this.drawer = new DrawMulti(new DrawDefault(), new CrucibleGlow());
-            this.updateEffect = AnomalyMod.crucibleSmoke;
-            this.updateEffectChance = 0.1F;
+            this.cost = 1.0F;
          }
       };
+      // gold crucible (3x3): 5 gold -> 3 liquid gold + 10 stone per second, 150 power units/second; the top layer turns
+      // with the rotation and shows the outputs (liquid gold in front, stone on the sides, gold taken in from the back)
+      goldCrucible = new GoldCrucible("gold-crucible");
 
-      // cryogenic mold: 4 liquid gold + cryofluid + 60 power units/second (1 per tick) -> 1 gold nugget every 5 seconds, steam while it works.
-      // Drawn in layers: bottom, the liquid gold (visible through the hole of the top part), the top part.
-      cryoMold = new GenericCrafter("cryogenic-mold") {
-         {
-            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20, Items.silicon, 10}));
-            this.size = 1;
-            this.health = 120;
-            this.craftTime = 300.0F;
-            this.itemCapacity = 5;
-            this.liquidCapacity = 10.0F;
-            this.consumeLiquid(AnomalyMod.liquidGold, 4.0F / 300.0F);
-            this.consumeLiquid(Liquids.cryofluid, 0.1F);
-            this.consumePower(1.0F);
-            this.outputItem = new ItemStack(AnomalyMod.goldNugget, 1);
-            this.updateEffect = AnomalyMod.moldSteam;
-            this.updateEffectChance = 0.12F;
-            this.drawer = new DrawMulti(new DrawRegion("-bottom"), new DrawLiquidTile(AnomalyMod.liquidGold, 0.0F), new DrawDefault());
-         }
-      };
+      // cryogenic mold (3x1): 12 liquid gold + 18 cryofluid/second + 60 power units/second -> 3 gold nuggets every 5 seconds;
+      // liquid gold shows between the bottom and the body, the yellow lines glow and steam rises while it works
+      cryoMold = new CryoMold("cryogenic-mold");
 
       // impact quarry: after the ores and gold nuggets, it mines them and costs nuggets
       // runs on power instead of fuel: 50 power units per 10 s strike, drawn steadily (5/s); without power the charge and the hammer stop
@@ -355,19 +329,14 @@ public class AnomalyMod extends Mod {
       cryoMixer = new CryoMixer("cryo-mixer");
       // water heater: melts ice / snowy ice / snow into water with power
       waterHeater = new WaterHeater("water-heater");
-      // quartz glass and the quartz furnace: 2 quartz -> 1 quartz glass every second, 20 power units/second;
+      // quartz furnace: 2 quartz -> 1 quartz glass every 5 seconds, 20 power units/second;
       // the orange stripes (-heat) glow while it works
-      quartzGlass = new Item("quartz-glass", Color.valueOf("dcdad8")) {
-         {
-            this.cost = 1.0F;
-         }
-      };
       quartzFurnace = new GenericCrafter("quartz-furnace") {
          {
             this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.graphite, 20, Items.lead, 30}));
             this.size = 2;
             this.health = 200;
-            this.craftTime = 60.0F;
+            this.craftTime = 300.0F;
             this.itemCapacity = 10;
             this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.quartz, 2}));
             this.consumePower(20.0F / 60.0F);
@@ -378,7 +347,8 @@ public class AnomalyMod extends Mod {
             mindustry.world.draw.DrawGlowRegion heat = new mindustry.world.draw.DrawGlowRegion("-heat");
             heat.color = Color.valueOf("ff8a3d");
             heat.alpha = 0.9F;
-            this.drawer = new DrawMulti(new DrawDefault(), heat);
+            // a flame in the middle, like the silicon smelter's (-top is an empty sprite, so only the flame and its light are drawn)
+            this.drawer = new DrawMulti(new DrawDefault(), heat, new DrawFlame(Color.valueOf("ffef99")));
          }
       };
       // created after polcim exists: it is fed with polcim
