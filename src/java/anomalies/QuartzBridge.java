@@ -151,6 +151,39 @@ public class QuartzBridge extends ItemBridge {
          }
       }
 
+      /** the selection overlay: like the vanilla one, but the running arrow points exactly along the link (any angle) */
+      @Override
+      public void drawSelect() {
+         Tile out = Vars.world.tile(this.link);
+         if (QuartzBridge.this.linkValid(this.tile, out)) this.drawLinkInput(out);
+         for (int i = 0; i < this.incoming.size; i++) this.drawLinkInput(Vars.world.tile(this.incoming.get(i)));
+         Draw.reset();
+      }
+
+      void drawLinkInput(Tile other) {
+         if (other == null || !QuartzBridge.this.linkValid(this.tile, other, false)) return;
+         boolean linked = other.pos() == this.link;
+         float tx = this.tile.drawx(), ty = this.tile.drawy(), ox = other.drawx(), oy = other.drawy();
+         Tmp.v2.trns(Angles.angle(tx, ty, ox, oy), 2.0F);
+         float alpha = Math.abs((linked ? 100 : 0) - (Time.time * 2.0F) % 100.0F) / 100.0F;
+         float ax = Mathf.lerp(ox, tx, alpha), ay = Mathf.lerp(oy, ty, alpha);
+         // items flow from this bridge to the linked one, or from the incoming one to this
+         float flow = linked ? Angles.angle(tx, ty, ox, oy) : Angles.angle(ox, oy, tx, ty);
+         Draw.color(Pal.gray);
+         Lines.stroke(2.5F);
+         Lines.square(ox, oy, 2.0F, 45.0F);
+         Lines.line(tx + Tmp.v2.x, ty + Tmp.v2.y, ox - Tmp.v2.x, oy - Tmp.v2.y);
+         Draw.color(linked ? Pal.place : Pal.accent);
+         Lines.stroke(1.0F);
+         Lines.line(tx + Tmp.v2.x, ty + Tmp.v2.y, ox - Tmp.v2.x, oy - Tmp.v2.y);
+         Lines.square(ox, oy, 2.0F, 45.0F);
+         Draw.mixcol(Draw.getColor(), 1.0F);
+         Draw.color();
+         // the arrow sprite points up
+         Draw.rect(QuartzBridge.this.arrowRegion, ax, ay, flow - 90.0F);
+         Draw.mixcol();
+      }
+
       @Override
       public void draw() {
          Draw.rect(QuartzBridge.this.baseRegion, this.x, this.y);

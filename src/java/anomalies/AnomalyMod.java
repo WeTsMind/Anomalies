@@ -71,6 +71,7 @@ public class AnomalyMod extends Mod {
    public static Block waterHeater;
    public static Item quartzGlass;
    public static Block quartzFurnace;
+   public static Block impactGenerator;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -351,8 +352,10 @@ public class AnomalyMod extends Mod {
             this.drawer = new DrawMulti(new DrawDefault(), heat, new DrawFlame(Color.valueOf("ffef99")));
          }
       };
+      // impact generator (2x1): 70 power units/second, the orange strikers beat back and forth
+      impactGenerator = new ImpactGenerator("impact-generator");
       // created after polcim exists: it is fed with polcim
-      projector = new RiftProjector("rift-projector");
+      projector =new RiftProjector("rift-projector");
       // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;
       // mines continuously on 60 power units/second
       laserQuarry = new LaserQuarry("laser-quarry") {{

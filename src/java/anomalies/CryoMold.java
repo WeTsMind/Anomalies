@@ -38,7 +38,7 @@ public class CryoMold extends GenericCrafter {
 
    public CryoMold(String name) {
       super(name);
-      this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20, Items.silicon, 10}));
+      this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20, Items.silicon, 10, AnomalyMod.quartzGlass, 10}));
       this.size = 1;
       this.health = 200;
       this.rotate = true;
