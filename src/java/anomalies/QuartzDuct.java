@@ -10,7 +10,6 @@ import arc.util.Time;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
 import mindustry.Vars;
-import mindustry.content.Items;
 import mindustry.entities.TargetPriority;
 import mindustry.entities.units.BuildPlan;
 import mindustry.gen.Building;
@@ -26,11 +25,11 @@ import mindustry.world.meta.Stat;
 import mindustry.world.meta.StatUnit;
 
 /**
- * Lead duct: moves 15 items/second and holds up to 2 items. Items are drawn between the bottom (sprite layer 2) and the
+ * Quartz duct: moves 15 items/second and holds up to 2 items. Items are drawn between the bottom (sprite layer 2) and the
  * glass top (layer 1). Like the conveyor it joins the ducts and blocks that feed it: the top changes to a turn, a
  * T-joint or a cross (name-top-0..4, name-bottom-0..4, picked by the vanilla Autotiler, the way the duct does it).
  */
-public class LeadDuct extends Block implements Autotiler {
+public class QuartzDuct extends Block implements Autotiler {
    /** fraction of the tile an item moves per tick: a tile in 8 ticks */
    static final float SPEED = 1.0F / 8.0F;
    /** items keep half a tile apart: one item every 4 ticks = 15 items/second */
@@ -42,9 +41,9 @@ public class LeadDuct extends Block implements Autotiler {
    public TextureRegion[] topRegions = new TextureRegion[5];
    public TextureRegion[] botRegions = new TextureRegion[5];
 
-   public LeadDuct(String name) {
+   public QuartzDuct(String name) {
       super(name);
-      this.requirements(Category.distribution, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 1}));
+      this.requirements(Category.distribution, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.quartz, 1}));
       this.health = 45;
       this.size = 1;
       this.rotate = true;
@@ -60,7 +59,7 @@ public class LeadDuct extends Block implements Autotiler {
       this.group = BlockGroup.transportation;
       this.priority = TargetPriority.transport;
       this.envEnabled = mindustry.world.meta.Env.any;
-      this.buildType = () -> new LeadDuctBuild();
+      this.buildType = () -> new QuartzDuctBuild();
    }
 
    @Override
@@ -102,7 +101,7 @@ public class LeadDuct extends Block implements Autotiler {
       Draw.rect(r, x, y, r.width * Draw.scl * Draw.xscl * xscl, r.height * Draw.scl * Draw.yscl * yscl, rotation * 90.0F);
    }
 
-   public class LeadDuctBuild extends Building {
+   public class QuartzDuctBuild extends Building {
       /** the items inside, the first one is the furthest along */
       public Item[] queue = new Item[CAPACITY];
       /** how far each one is through the tile: 0 = at the edge it came in, 0.5 = middle, 1 = at the front edge */
@@ -115,7 +114,7 @@ public class LeadDuct extends Block implements Autotiler {
       @Override
       public void onProximityUpdate() {
          super.onProximityUpdate();
-         int[] bits = LeadDuct.this.buildBlending(this.tile, this.rotation, null, true);
+         int[] bits = QuartzDuct.this.buildBlending(this.tile, this.rotation, null, true);
          this.blendbits = bits[0];
          this.xscl = bits[1];
          this.yscl = bits[2];
@@ -175,7 +174,7 @@ public class LeadDuct extends Block implements Autotiler {
 
       @Override
       public void draw() {
-         drawTiled(LeadDuct.this.botRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
+         drawTiled(QuartzDuct.this.botRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
          // the items, between the bottom and the glass top: from the edge they came in to the middle, then to the front
          for (int i = 0; i < this.count; i++) {
             Item item = this.queue[i];
@@ -194,7 +193,7 @@ public class LeadDuct extends Block implements Autotiler {
             }
             Draw.rect(item.fullIcon, ix, iy, ITEM_SIZE, ITEM_SIZE);
          }
-         drawTiled(LeadDuct.this.topRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
+         drawTiled(QuartzDuct.this.topRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
       }
 
       @Override
