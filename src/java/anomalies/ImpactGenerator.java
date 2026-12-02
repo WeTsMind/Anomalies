@@ -30,8 +30,11 @@ public class ImpactGenerator extends PowerGenerator {
       {{1, 0}},
       {{0, 1}}
    };
-   /** how far the strikers travel along the slots, in sprite pixels */
-   static final float TRAVEL = 8.0F;
+   /**
+    * how far the strikers travel along the slots, in sprite pixels: at rest the red bottom hides under the body below
+    * the slot, at the far end the orange tip hides under the body above it
+    */
+   static final float TRAVEL = 12.0F;
 
    public TextureRegion backRegion, bodyRegion;
    public TextureRegion[] dotRegions = new TextureRegion[3];
