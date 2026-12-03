@@ -43,7 +43,8 @@ public class MinigunTurret extends ItemTurret {
    public static final float[] GUN_X = {-3.75F, 0.0F, 3.75F};
    public static final float GUN_Y = 15.0F;
    /** wing hinge points (sprite pixels, canvas 128) and their outward swing */
-   public static final float[][] WING_PIVOT = {{41.0F, 58.0F}, {86.0F, 58.0F}};
+   // hinged at the back inner corner, so the front ends open outwards
+   public static final float[][] WING_PIVOT = {{41.0F, 102.0F}, {86.0F, 102.0F}};
    public static final float WING_ANGLE = 25.0F;
 
    public float mountHealth = 1600.0F;
@@ -221,7 +222,7 @@ public class MinigunTurret extends ItemTurret {
          float px = WING_PIVOT[w][0], py = WING_PIVOT[w][1];
          // hinge position in the world
          Tmp.v1.set((px - 64.0F) / 4.0F, (64.0F - py) / 4.0F).rotate(rot);
-         float swing = (w == 0 ? -WING_ANGLE : WING_ANGLE) * m.wing;
+         float swing = (w == 0 ? WING_ANGLE : -WING_ANGLE) * m.wing;
          TextureRegion r = this.wingRegions[w];
          Draw.rect(r, m.x + Tmp.v1.x, m.y + Tmp.v1.y, 32.0F, 32.0F, px / 4.0F, (128.0F - py) / 4.0F, rot + swing);
       }
