@@ -10,6 +10,7 @@
   "rotateSpeed": 5,
   "hovering": true,
   "allowLegStep": true,
+  "groundLayer": 75,
   "lockLegBase": true,
   "legCount": 6,
   "legGroupSize": 3,

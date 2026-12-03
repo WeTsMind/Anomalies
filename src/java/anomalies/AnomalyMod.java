@@ -74,6 +74,7 @@ public class AnomalyMod extends Mod {
    public static Block impactGenerator;
    public static Block quartzDuct;
    public static Block omniNode;
+   public static Block minigunTurret;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -360,6 +361,9 @@ public class AnomalyMod extends Mod {
       quartzDuct = new QuartzDuct("quartz-duct");
       // omnidirectional power node: beams to the sides and the diagonals
       omniNode = new OmniNode("omni-node");
+      // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
+      minigunTurret = new MinigunTurret("minigun-turret");
+      TurretMounts.init((MinigunTurret)minigunTurret);
       // created after polcim exists: it is fed with polcim
       projector =new RiftProjector("rift-projector");
       // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;

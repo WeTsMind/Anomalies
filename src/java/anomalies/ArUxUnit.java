@@ -63,6 +63,8 @@ public class ArUxUnit extends UnitType {
       // six legs: 3 per side (front, middle, rear)
       this.hovering = true;
       this.allowLegStep = true;
+      // climbs over walls, so it is drawn above bridges and power beams (like the vanilla leg units)
+      this.groundLayer = Layer.legUnit;
       this.legCount = 6;
       this.legLength = 15.5F;
       this.legBaseOffset = 5.0F;

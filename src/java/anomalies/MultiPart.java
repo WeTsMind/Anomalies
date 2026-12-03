@@ -1,6 +1,9 @@
 package anomalies;
 
 import arc.Core;
+import arc.graphics.g2d.TextureRegion;
+import arc.scene.ui.layout.Table;
+import mindustry.world.modules.ItemModule;
 import arc.util.Time;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -123,6 +126,60 @@ public class MultiPart extends Block {
       @Override
       public void draw() {
          // the host draws the whole sprite
+      }
+
+      // hovering or selecting a part shows the host: its name, icon, health, bars, stock and flow rates
+      // (the part's own item and liquid modules are only placeholders and must never be shown)
+
+      @Override
+      public void display(Table table) {
+         Building h = this.host();
+         if (h != null) h.display(table);
+         else super.display(table);
+      }
+
+      @Override
+      public void displayBars(Table table) {
+         Building h = this.host();
+         if (h != null) h.displayBars(table);
+         else super.displayBars(table);
+      }
+
+      @Override
+      public void displayConsumption(Table table) {
+         Building h = this.host();
+         if (h != null) h.displayConsumption(table);
+         else super.displayConsumption(table);
+      }
+
+      @Override
+      public String getDisplayName() {
+         Building h = this.host();
+         return h != null ? h.getDisplayName() : super.getDisplayName();
+      }
+
+      @Override
+      public TextureRegion getDisplayIcon() {
+         Building h = this.host();
+         return h != null ? h.getDisplayIcon() : super.getDisplayIcon();
+      }
+
+      @Override
+      public float getDisplayEfficiency() {
+         Building h = this.host();
+         return h != null ? h.getDisplayEfficiency() : super.getDisplayEfficiency();
+      }
+
+      @Override
+      public ItemModule flowItems() {
+         Building h = this.host();
+         return h != null ? h.flowItems() : super.flowItems();
+      }
+
+      @Override
+      public void drawSelect() {
+         Building h = this.host();
+         if (h != null) h.drawSelect();
       }
 
       @Override

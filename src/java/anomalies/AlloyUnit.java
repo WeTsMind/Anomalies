@@ -57,6 +57,8 @@ public class AlloyUnit extends UnitType {
       this.accel = 0.2F;
       this.hovering = true;
       this.allowLegStep = true;
+      // climbs over walls, so it is drawn above bridges and power beams (like the vanilla leg units)
+      this.groundLayer = mindustry.graphics.Layer.legUnit;
       this.lockLegBase = true;
       this.legCount = 6;
       this.legGroupSize = 3;

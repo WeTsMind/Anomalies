@@ -18,7 +18,7 @@ import mindustry.world.blocks.power.PowerGenerator;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Impact generator, a 2x1 block: makes 70 power units/second. While it works the three orange strikers (sprite layer 2)
+ * Impact generator, a 2x1 block: makes 40 power units/second. While it works the three orange strikers (sprite layer 2)
  * move back and forth along their slots, between the back (layer 3) and the body (layer 1), each a third of a beat apart.
  *
  * Like the other non-square blocks: the generator itself is one tile and the second tile is a hidden part (MultiPart).
@@ -49,7 +49,7 @@ public class ImpactGenerator extends PowerGenerator {
       this.rotate = true;
       this.rotateDraw = false;
       this.drawArrow = false;
-      this.powerProduction = 70.0F / 60.0F;
+      this.powerProduction = 40.0F / 60.0F;
       this.buildType = () -> new ImpactGeneratorBuild();
       this.part = new MultiPart(name + "-part");
    }
@@ -132,7 +132,7 @@ public class ImpactGenerator extends PowerGenerator {
       @Override
       public void updateTile() {
          super.updateTile();
-         // needs no fuel: always makes its full 70 power units/second
+         // needs no fuel: always makes its full 40 power units/second
          this.productionEfficiency = 1.0F;
          this.warmup = Mathf.approachDelta(this.warmup, this.enabled ? 1.0F : 0.0F, 1.0F / 60.0F);
          this.beat += Time.delta * this.warmup;

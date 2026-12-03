@@ -1,7 +1,11 @@
 package anomalies;
 
+import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.TextureRegion;
+import arc.math.Interp;
+import arc.util.Time;
 import arc.math.Mathf;
 import arc.math.geom.Geometry;
 import arc.math.geom.Point2;
@@ -26,16 +30,36 @@ public class OmniNode extends BeamNode {
 
    public OmniNode(String name) {
       super(name);
-      this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(Items.copper, 10, Items.lead, 5));
+      this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(Items.copper, 2, Items.lead, 3));
       this.size = 1;
       this.health = 90;
       this.range = 10;
       this.fogRadius = 1;
       // yellow beam; it shifts toward the darker yellow when power runs short
-      this.laserColor1 = Color.valueOf("fff27a");
-      this.laserColor2 = Color.valueOf("e8b84a");
+      this.laserColor1 = Color.valueOf("ffe94d");
+      this.laserColor2 = Color.valueOf("ffb833");
       this.buildType = OmniNodeBuild::new;
    }
+
+   @Override
+   public void load() {
+      super.load();
+      // own pure white beam textures, so the yellow tint stays clean yellow
+      this.laser = Core.atlas.find(this.name + "-beam");
+      this.laserEnd = Core.atlas.find(this.name + "-beam-end");
+      this.bodyRegion = Core.atlas.find(this.name + "-body");
+      for (int i = 0; i < 8; i++) {
+         this.legRegions[i] = Core.atlas.find(this.name + "-leg" + i);
+      }
+   }
+
+   /** Legs are numbered like Geometry.d8: 0 = right, 1 = up-right, 2 = up ... 7 = down-right. */
+   public TextureRegion bodyRegion;
+   public TextureRegion[] legRegions = new TextureRegion[8];
+   /** How far (world units, per axis) a folded leg is pulled in under the body. */
+   public float legTravel = 2.0F;
+   /** Ticks one leg needs to unfold, and the delay between neighbouring legs. */
+   public float unfoldTime = 24.0F, legDelay = 3.0F;
 
    @Override
    public void init() {
@@ -127,10 +151,34 @@ public class OmniNode extends BeamNode {
          }
       }
 
+      /** Ticks since the node was built; legs unfold one after another. Loaded nodes start unfolded. */
+      public float unfoldTimer = 1000.0F;
+
+      @Override
+      public void placed() {
+         super.placed();
+         this.unfoldTimer = 0.0F;
+      }
+
+      @Override
+      public void updateTile() {
+         super.updateTile();
+         if (this.unfoldTimer < 1000.0F) this.unfoldTimer += Time.delta;
+      }
+
       @Override
       public void draw() {
+         OmniNode b = OmniNode.this;
+         // legs always lie under other blocks (and under conveyors)
+         Draw.z(Layer.blockUnder);
+         for (int i = 0; i < 8; i++) {
+            float f = Mathf.clamp((this.unfoldTimer - i * b.legDelay) / b.unfoldTime);
+            float fold = 1.0F - Interp.pow3Out.apply(f);
+            Point2 d = Geometry.d8[i];
+            Draw.rect(b.legRegions[i], this.x - d.x * b.legTravel * fold, this.y - d.y * b.legTravel * fold);
+         }
          Draw.z(Layer.block);
-         Draw.rect(OmniNode.this.region, this.x, this.y);
+         Draw.rect(b.bodyRegion, this.x, this.y);
          this.drawTeamTop();
 
          if (Mathf.zero(Renderer.laserOpacity) || this.team == Team.derelict) return;

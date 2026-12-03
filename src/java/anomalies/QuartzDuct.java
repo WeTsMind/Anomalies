@@ -13,6 +13,7 @@ import mindustry.Vars;
 import mindustry.entities.TargetPriority;
 import mindustry.entities.units.BuildPlan;
 import mindustry.gen.Building;
+import mindustry.graphics.Layer;
 import mindustry.type.Category;
 import mindustry.type.Item;
 import mindustry.type.ItemStack;
@@ -169,12 +170,27 @@ public class QuartzDuct extends Block implements Autotiler {
 
       @Override
       public int removeStack(Item item, int amount) {
-         return 0;
+         // only the item already waiting at the front edge can be taken (a turret standing on the block it feeds)
+         if (amount <= 0 || this.count == 0 || this.queue[0] != item || this.progress[0] < 1.0F) return 0;
+         this.items.remove(item, 1);
+         for (int i = 1; i < this.count; i++) {
+            this.queue[i - 1] = this.queue[i];
+            this.progress[i - 1] = this.progress[i];
+            this.from[i - 1] = this.from[i];
+         }
+         this.count--;
+         this.queue[this.count] = null;
+         return 1;
       }
 
       @Override
       public void draw() {
+         // three sub-layers shared by all ducts: every bottom, then every item, then every glass top.
+         // Items sit on the tile edge when they pass from one duct to the next, so without this the
+         // neighbour's bottom or top could be drawn over (or under) half of the item.
+         Draw.z(Layer.block);
          drawTiled(QuartzDuct.this.botRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
+         Draw.z(Layer.block + 0.01F);
          // the items, between the bottom and the glass top: from the edge they came in to the middle, then to the front
          for (int i = 0; i < this.count; i++) {
             Item item = this.queue[i];
@@ -193,7 +209,9 @@ public class QuartzDuct extends Block implements Autotiler {
             }
             Draw.rect(item.fullIcon, ix, iy, ITEM_SIZE, ITEM_SIZE);
          }
+         Draw.z(Layer.block + 0.02F);
          drawTiled(QuartzDuct.this.topRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
+         Draw.z(Layer.block);
       }
 
       @Override

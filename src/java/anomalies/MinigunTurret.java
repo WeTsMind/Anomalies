@@ -1,0 +1,259 @@
+package anomalies;
+
+import arc.Core;
+import arc.graphics.Blending;
+import arc.graphics.Color;
+import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.TextureRegion;
+import arc.math.Mathf;
+import arc.math.geom.Vec2;
+import arc.util.Time;
+import arc.util.Tmp;
+import mindustry.Vars;
+import mindustry.content.Fx;
+import mindustry.content.Items;
+import mindustry.content.StatusEffects;
+import mindustry.entities.Units;
+import mindustry.entities.bullet.BasicBulletType;
+import mindustry.entities.units.BuildPlan;
+import mindustry.gen.Bullet;
+import mindustry.gen.Sounds;
+import mindustry.graphics.Drawf;
+import mindustry.graphics.Layer;
+import mindustry.graphics.Pal;
+import mindustry.type.Category;
+import mindustry.type.ItemStack;
+import mindustry.world.blocks.defense.turrets.ItemTurret;
+import mindustry.world.meta.BuildVisibility;
+
+import arc.struct.Seq;
+
+/**
+ * Minigun: a 3x3 turret that can stand on top of other blocks (see {@link TurretMounts}). This block is what the build
+ * menu shows and what the stats come from; the turret in the world is a {@link MountedTurret}.
+ * Fires its three barrels in turn (1, 2, 3, 1 ...), one shot every 0.5 s. The barrel that fired kicks back, the side
+ * wings swing 25 degrees outwards while it shoots, and after 10 s of non-stop fire the barrels start to glow.
+ */
+public class MinigunTurret extends ItemTurret {
+   /** sprites, each one the full 128x128 canvas centred on the turret */
+   public TextureRegion baseRegion, bodyRegion;
+   public TextureRegion[] gunRegions = new TextureRegion[3], wingRegions = new TextureRegion[2];
+
+   /** barrel muzzles, world units from the centre: x to the right, y forward (sprite pixels / 4) */
+   public static final float[] GUN_X = {-3.75F, 0.0F, 3.75F};
+   public static final float GUN_Y = 15.0F;
+   /** wing hinge points (sprite pixels, canvas 128) and their outward swing */
+   public static final float[][] WING_PIVOT = {{41.0F, 58.0F}, {86.0F, 58.0F}};
+   public static final float WING_ANGLE = 25.0F;
+
+   public float mountHealth = 1600.0F;
+   public float buildTime = 120.0F;
+   public float barrelRecoil = 1.25F;
+   /** ticks of non-stop fire before the barrels start to heat up */
+   public float heatDelay = 600.0F;
+
+   public MinigunTurret(String name) {
+      super(name);
+      this.requirements(Category.turret, BuildVisibility.shown,
+            ItemStack.with(Items.tungsten, 120, AnomalyMod.gold, 50, Items.silicon, 20, Items.lead, 30));
+      this.size = 3;
+      this.health = (int)this.mountHealth;
+      this.range = 20 * Vars.tilesize;
+      this.reload = 30.0F;
+      this.rotateSpeed = 6.0F;
+      this.maxAmmo = 40;
+      this.inaccuracy = 2.0F;
+      this.shootSound = Sounds.shootDuo;
+      this.targetAir = true;
+      this.targetGround = true;
+      this.buildType = MinigunBuild::new;
+
+      float speed = 8.0F;
+      float life = this.range / speed + 2.0F;
+
+      // tungsten: plain heavy slug
+      BasicBulletType tungsten = new BasicBulletType(speed, 76.0F);
+      tungsten.width = 9.0F;
+      tungsten.height = 13.0F;
+      tungsten.lifetime = life;
+      tungsten.ammoMultiplier = 2.0F;
+      tungsten.shootEffect = Fx.shootBig;
+      tungsten.smokeEffect = Fx.shootBigSmoke;
+
+      // pyratite: sets targets on fire
+      BasicBulletType pyratite = new BasicBulletType(speed, 65.0F);
+      pyratite.width = 9.0F;
+      pyratite.height = 13.0F;
+      pyratite.lifetime = life;
+      pyratite.ammoMultiplier = 2.0F;
+      pyratite.frontColor = Pal.lightishOrange;
+      pyratite.backColor = Pal.lightOrange;
+      pyratite.status = StatusEffects.burning;
+      pyratite.statusDuration = 60.0F * 4.0F;
+      pyratite.makeFire = true;
+      pyratite.incendAmount = 1;
+      pyratite.incendChance = 0.6F;
+      pyratite.incendSpread = 6.0F;
+      pyratite.hitEffect = Fx.hitFlameSmall;
+      pyratite.shootEffect = Fx.shootBig;
+      pyratite.smokeEffect = Fx.shootBigSmoke;
+
+      // quartz glass: bursts into 8 shards on hit
+      BasicBulletType shard = new BasicBulletType(4.0F, 20.0F);
+      shard.width = 5.0F;
+      shard.height = 8.0F;
+      shard.lifetime = 12.0F;
+      shard.frontColor = Color.valueOf("f2fbff");
+      shard.backColor = Color.valueOf("9fc7e8");
+      shard.hitEffect = Fx.hitBulletSmall;
+      shard.despawnEffect = Fx.hitBulletSmall;
+
+      BasicBulletType glass = new BasicBulletType(speed, 48.0F);
+      glass.width = 9.0F;
+      glass.height = 13.0F;
+      glass.lifetime = life;
+      glass.ammoMultiplier = 2.0F;
+      glass.frontColor = Color.valueOf("f2fbff");
+      glass.backColor = Color.valueOf("9fc7e8");
+      glass.fragBullets = 8;
+      glass.fragBullet = shard;
+      glass.fragRandomSpread = 0.0F;
+      glass.fragSpread = 45.0F;
+      glass.fragAngle = 0.0F;
+      glass.shootEffect = Fx.shootBig;
+      glass.smokeEffect = Fx.shootBigSmoke;
+
+      // blast compound: 25 damage explosion, 4 tiles across the radius, throws units away
+      BasicBulletType blast = new BasicBulletType(speed, 65.0F) {
+         @Override
+         public void hit(Bullet b, float x, float y) {
+            super.hit(b, x, y);
+            float r = this.splashDamageRadius;
+            Units.nearbyEnemies(b.team, x, y, r, u -> {
+               float dst = u.dst(x, y);
+               if (dst > r) return;
+               Vec2 push = Tmp.v3.set(u.x - x, u.y - y);
+               if (push.isZero()) push.set(1.0F, 0.0F).rotate(Mathf.random(360.0F));
+               // the same throw speed for light and heavy units, a bit weaker at the edge of the blast
+               push.setLength(u.mass() * 3.0F * (1.0F - dst / r * 0.5F));
+               u.impulse(push);
+            });
+         }
+      };
+      blast.width = 10.0F;
+      blast.height = 14.0F;
+      blast.lifetime = life;
+      blast.ammoMultiplier = 2.0F;
+      blast.frontColor = Pal.missileYellow;
+      blast.backColor = Pal.missileYellowBack;
+      blast.splashDamage = 25.0F;
+      blast.splashDamageRadius = 4 * Vars.tilesize;
+      blast.hitEffect = Fx.blastExplosion;
+      blast.despawnEffect = Fx.blastExplosion;
+      blast.shootEffect = Fx.shootBig;
+      blast.smokeEffect = Fx.shootBigSmoke;
+
+      this.ammo(Items.pyratite, pyratite, AnomalyMod.quartzGlass, glass, Items.tungsten, tungsten, Items.blastCompound, blast);
+   }
+
+   @Override
+   public void load() {
+      super.load();
+      this.baseRegion = Core.atlas.find(this.name + "-base");
+      this.bodyRegion = Core.atlas.find(this.name + "-body");
+      for (int i = 0; i < 3; i++) this.gunRegions[i] = Core.atlas.find(this.name + "-gun" + (i + 1));
+      for (int i = 0; i < 2; i++) this.wingRegions[i] = Core.atlas.find(this.name + "-wing" + (i + 1));
+   }
+
+   @Override
+   public arc.graphics.g2d.TextureRegion[] icons() {
+      return new TextureRegion[]{this.region};
+   }
+
+
+   @Override
+   public void drawPlanRegion(BuildPlan plan, arc.util.Eachable<BuildPlan> list) {
+      Draw.rect(this.region, plan.drawx(), plan.drawy());
+   }
+
+   @Override
+   public void drawPlace(int x, int y, int rotation, boolean valid) {
+      super.drawPlace(x, y, rotation, valid);
+      // outline the blocks the turret would stand on
+      Seq<mindustry.gen.Building> hosts = TurretMounts.hostsAt(x, y);
+      for (mindustry.gen.Building h : hosts) {
+         Drawf.selected(h, Tmp.c1.set(valid ? Pal.accent : Pal.remove).a(Mathf.absin(4.0F, 1.0F)));
+      }
+   }
+
+   /** Draws a mounted turret. `alpha` fades it in while it is being built. */
+   public void drawMount(MountedTurret m, float alpha) {
+      float rot = m.rotation - 90.0F;
+      Draw.color(1.0F, 1.0F, 1.0F, alpha);
+
+      // the platform only when the turret stands on bare ground
+      if (m.hosts.isEmpty()) {
+         Draw.z(Layer.block);
+         Draw.rect(this.baseRegion, m.x, m.y);
+      }
+
+      Draw.z(Layer.turret - 0.5F);
+      Drawf.shadow(this.bodyRegion, m.x - 1.5F, m.y - 1.5F, rot);
+
+      Draw.z(Layer.turret);
+      Draw.color(1.0F, 1.0F, 1.0F, alpha);
+      // sprite layer order, bottom to top: gun2, gun1, gun3, wing2, wing1, body
+      int[] order = {1, 0, 2};
+      for (int i : order) {
+         Tmp.v1.trns(m.rotation, -m.recoil[i] * this.barrelRecoil);
+         float gx = m.x + Tmp.v1.x, gy = m.y + Tmp.v1.y;
+         Draw.rect(this.gunRegions[i], gx, gy, rot);
+         if (m.heat > 0.001F) {
+            // hot barrels glow red, a little flicker
+            Draw.blend(Blending.additive);
+            Draw.color(1.0F, 0.3F, 0.15F, m.heat * alpha * (0.55F + Mathf.absin(Time.time, 5.0F, 0.15F)));
+            Draw.rect(this.gunRegions[i], gx, gy, rot);
+            Draw.blend();
+            Draw.color(1.0F, 1.0F, 1.0F, alpha);
+         }
+      }
+      for (int w = 1; w >= 0; w--) {
+         float px = WING_PIVOT[w][0], py = WING_PIVOT[w][1];
+         // hinge position in the world
+         Tmp.v1.set((px - 64.0F) / 4.0F, (64.0F - py) / 4.0F).rotate(rot);
+         float swing = (w == 0 ? -WING_ANGLE : WING_ANGLE) * m.wing;
+         TextureRegion r = this.wingRegions[w];
+         Draw.rect(r, m.x + Tmp.v1.x, m.y + Tmp.v1.y, 32.0F, 32.0F, px / 4.0F, (128.0F - py) / 4.0F, rot + swing);
+      }
+      Draw.rect(this.bodyRegion, m.x, m.y, rot);
+      Draw.reset();
+   }
+
+   /** If the turret ever gets built the vanilla way (schematic on bare ground, editor), it turns into a mounted one. */
+   public class MinigunBuild extends ItemTurretBuild {
+      @Override
+      public void updateTile() {
+         if (this.tile == null || this.tile.build != this) return;
+         int cx = this.tile.x, cy = this.tile.y;
+         mindustry.game.Team t = this.team;
+
+         mindustry.world.Tile tl = this.tile;
+         Core.app.post(() -> {
+            if (tl.build == this) {
+               tl.setAir();
+               MountedTurret m = TurretMounts.spawn(MinigunTurret.this, t, cx, cy, 1.0F);
+               m.rotation = 90.0F;
+            }
+         });
+         // stop updating until the post runs
+         this.enabled = false;
+      }
+
+      @Override
+      public void draw() {
+         Draw.rect(MinigunTurret.this.region, this.x, this.y);
+      }
+   }
+
+}
+
