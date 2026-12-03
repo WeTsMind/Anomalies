@@ -101,6 +101,30 @@ public class MountedTurret {
       return this.type.mountHealth;
    }
 
+   /** the seat a player takes over to sit in the turret (the vanilla turret control unit) */
+   MinigunTurret.MinigunBuild seat;
+
+   public MinigunTurret.MinigunBuild seat() {
+      if (this.seat == null) {
+         MinigunTurret.MinigunBuild s = (MinigunTurret.MinigunBuild)this.type.newBuilding();
+         s.mount = this;
+         s.block = this.type;
+         s.tile = Vars.world.tile(this.tx, this.ty);
+         s.team = this.team;
+         s.rotation = 0;
+         s.set(this.x, this.y);
+         this.seat = s;
+      }
+      this.seat.health = this.health;
+      return this.seat;
+   }
+
+   /** the control unit of the seat (it follows the turret) */
+   public mindustry.gen.Unit seatUnit() {
+      if (this.seat == null) return null;
+      return this.seat.unit();
+   }
+
    public int pos() {
       return arc.math.geom.Point2.pack(this.tx, this.ty);
    }
@@ -127,18 +151,30 @@ public class MountedTurret {
          this.absorb();
       }
 
-      // target
-      if (this.target != null && Units.invalidateTarget((Posc)this.target, this.team, this.x, this.y, this.type.range)) {
+      boolean shooting = false;
+      mindustry.gen.Unit pilot = this.seatUnit();
+      if (pilot != null && pilot.isPlayer()) {
+         // a player sits in it: turns to the cursor and fires while the player holds fire
          this.target = null;
-      }
-      if ((this.retarget += Time.delta) >= 20.0F) {
-         this.retarget = 0.0F;
-         if (this.target == null) {
-            this.target = Units.closestTarget(this.team, this.x, this.y, this.type.range, u -> u.checkTarget(true, true), b -> true);
+         pilot.set(this.x, this.y);
+         pilot.rotation(this.rotation);
+         pilot.health(this.health);
+         float aim = Angles.angle(this.x, this.y, pilot.aimX(), pilot.aimY());
+         this.rotation = Angles.moveToward(this.rotation, aim, this.type.rotateSpeed * Time.delta);
+         shooting = pilot.isShooting() && this.totalAmmo > 0 && Angles.within(this.rotation, aim, 12.0F);
+      } else {
+         // target
+         if (this.target != null && Units.invalidateTarget((Posc)this.target, this.team, this.x, this.y, this.type.range)) {
+            this.target = null;
+         }
+         if ((this.retarget += Time.delta) >= 20.0F) {
+            this.retarget = 0.0F;
+            if (this.target == null) {
+               this.target = Units.closestTarget(this.team, this.x, this.y, this.type.range, u -> u.checkTarget(true, true), b -> true);
+            }
          }
       }
 
-      boolean shooting = false;
       if (this.target != null) {
          float aim = Angles.angle(this.x, this.y, this.target.getX(), this.target.getY());
          this.rotation = Angles.moveToward(this.rotation, aim, this.type.rotateSpeed * Time.delta);
@@ -237,7 +273,12 @@ public class MountedTurret {
       }
    }
 
-   /** pulls ammo out of the blocks under it and out of the conveyors and ducts that feed those blocks */
+   /**
+    * Ammo comes from everything brought up to the turret: the blocks under it (a crafter making ammo, a container),
+    * and any source next to the footprint - conveyors and ducts pointing into it, the end of a bridge, routers,
+    * drills and crafters putting out ammo, mass drivers, unloaders next to a storage, and conveyors feeding a sorter or
+    * overflow gate that stands next to it. (Conveyors pointing at an empty cell of the footprint feed it directly.)
+    */
    void absorb() {
       for (Building h : this.hosts) {
          if (!h.isValid() || h instanceof CoreBlock.CoreBuild) continue;
@@ -249,15 +290,80 @@ public class MountedTurret {
                }
             }
          }
-         // a conveyor or duct pointing into a block that is completely under the turret still feeds the turret
-         for (Building f : h.proximity) {
-            if (f.items == null || !f.block.rotate || f.front() != h || this.covers(f.tile.x, f.tile.y)) continue;
+      }
+
+      // everything around the footprint
+      sources.clear();
+      for (int dx = -2; dx <= 2; dx++) {
+         for (int dy = -2; dy <= 2; dy++) {
+            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue; // the footprint itself
+            if (Math.abs(dx) == 2 && Math.abs(dy) == 2) continue; // corners do not touch it
+            Building b = Vars.world.build(this.tx + dx, this.ty + dy);
+            if (b == null || b.team != this.team || sources.contains(b, true)) continue;
+            if (b instanceof MountPart.MountPartBuild || this.hosts.contains(b, true)) continue;
+            sources.add(b);
+         }
+      }
+      for (Building b : sources) this.pullFrom(b, true);
+   }
+
+   static final Seq<Building> sources = new Seq<>();
+
+   /** is this building (a host or a phantom part) part of the turret */
+   boolean isMine(Building b) {
+      if (b == null) return false;
+      if (b instanceof MountPart.MountPartBuild) return ((MountPart.MountPartBuild)b).mount() == this;
+      return this.hosts.contains(b, true);
+   }
+
+   /** takes ammo out of a source next to the turret; `hop` = may also look one block further back */
+   void pullFrom(Building b, boolean hop) {
+      mindustry.world.Block block = b.block;
+      if (block instanceof mindustry.world.blocks.defense.turrets.Turret) return;
+
+      // unloader: it has no stock of its own, it takes straight from the storage next to it
+      if (b instanceof mindustry.world.blocks.storage.Unloader.UnloaderBuild) {
+         Item only = ((mindustry.world.blocks.storage.Unloader.UnloaderBuild)b).sortItem;
+         for (Building s : b.proximity) {
+            if (s.items == null || this.isMine(s) || !s.canUnload() || !s.block.unloadable) continue;
             for (Item item : this.type.ammoTypes.keys()) {
-               if (f.items.has(item) && this.acceptAmmo(item) && f.removeStack(item, 1) > 0) {
+               if ((only == null || only == item) && s.items.has(item) && this.acceptAmmo(item)) {
+                  s.items.remove(item, 1);
                   this.addAmmo(item);
                }
             }
          }
+         return;
+      }
+
+      // sorters, overflow gates, junctions keep nothing: the conveyors feeding them are the sources
+      boolean passThrough = block instanceof mindustry.world.blocks.distribution.Sorter
+            || block instanceof mindustry.world.blocks.distribution.OverflowGate
+            || block instanceof mindustry.world.blocks.distribution.Junction;
+      if (passThrough) {
+         if (!hop) return;
+         for (Building f : b.proximity) {
+            if (f != null && f.team == this.team && f.block.rotate && f.front() == b && !this.isMine(f)) this.pullFrom(f, false);
+         }
+         return;
+      }
+
+      if (b.items == null) return;
+      // storages do not push anything by themselves (use an unloader)
+      if (block instanceof mindustry.world.blocks.storage.StorageBlock) return;
+      // conveyors and ducts only when they point into the turret
+      if (block.rotate && !this.isMine(b.front())) return;
+      // a bridge that passes its items on to another bridge is not an end
+      if (b instanceof mindustry.world.blocks.distribution.ItemBridge.ItemBridgeBuild
+            && block instanceof mindustry.world.blocks.distribution.ItemBridge) {
+         mindustry.world.blocks.distribution.ItemBridge ib = (mindustry.world.blocks.distribution.ItemBridge)block;
+         int link = ((mindustry.world.blocks.distribution.ItemBridge.ItemBridgeBuild)b).link;
+         if (ib.linkValid(b.tile, Vars.world.tile(link))) return;
+      }
+      for (Item item : this.type.ammoTypes.keys()) {
+         // never take what a block needs for its own work
+         if (block.consumesItem(item)) continue;
+         if (b.items.has(item) && this.acceptAmmo(item) && b.removeStack(item, 1) > 0) this.addAmmo(item);
       }
    }
 

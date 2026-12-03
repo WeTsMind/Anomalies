@@ -44,8 +44,9 @@ public class MinigunTurret extends ItemTurret {
    public static final float[] GUN_X = {-3.75F, 0.0F, 3.75F};
    public static final float GUN_Y = 15.0F;
    /** wing hinge points (sprite pixels, canvas 128) and their outward swing */
-   // hinged at the back inner corner, so the front ends open outwards
-   public static final float[][] WING_PIVOT = {{41.0F, 102.0F}, {86.0F, 102.0F}};
+   // hinged on the inner edge, about a half of the way back (wings span y 57..103): the front ends open outwards only
+   // a little, the back ends go under the body, so the wing stays on the turret
+   public static final float[][] WING_PIVOT = {{43.0F, 84.0F}, {85.0F, 84.0F}};
    public static final float WING_ANGLE = 25.0F;
 
    public float mountHealth = 1600.0F;
@@ -236,11 +237,9 @@ public class MinigunTurret extends ItemTurret {
       float rot = m.rotation - 90.0F;
       Draw.color(1.0F, 1.0F, 1.0F, alpha);
 
-      // the platform only when the turret stands on bare ground
-      if (m.hosts.isEmpty()) {
-         Draw.z(Layer.block);
-         Draw.rect(this.baseRegion, m.x, m.y);
-      }
+      // the platform always, over the blocks the turret stands on (ground units still walk over it)
+      Draw.z(Layer.turret - 1.0F);
+      Draw.rect(this.baseRegion, m.x, m.y);
 
       Draw.z(Layer.turret - 0.5F);
       Drawf.shadow(this.bodyRegion, m.x - 1.5F, m.y - 1.5F, rot);
@@ -278,11 +277,42 @@ public class MinigunTurret extends ItemTurret {
       Draw.reset();
    }
 
-   /** If the turret ever gets built the vanilla way (schematic on bare ground, editor), it turns into a mounted one. */
+   /**
+    * Two uses:
+    * <ul>
+    *    <li>the "seat" of a mounted turret ({@link #mount} set): never placed on a tile, it only carries the vanilla
+    *    turret control unit (BlockUnit) a player takes over to sit in the turret;</li>
+    *    <li>a turret built the vanilla way (schematic on bare ground, editor): it turns into a mounted one.</li>
+    * </ul>
+    */
    public class MinigunBuild extends ItemTurretBuild {
+      public MountedTurret mount;
+
+      @Override
+      public boolean isValid() {
+         return this.mount != null ? !this.mount.removed && this.mount.build >= 1.0F : super.isValid();
+      }
+
+      @Override
+      public boolean dead() {
+         return this.mount != null ? this.mount.removed : super.dead();
+      }
+
+      @Override
+      public void kill() {
+         if (this.mount != null) this.mount.destroy();
+         else super.kill();
+      }
+
+      @Override
+      public void damage(float amount) {
+         if (this.mount != null) this.mount.damage(amount);
+         else super.damage(amount);
+      }
+
       @Override
       public void updateTile() {
-         if (this.tile == null || this.tile.build != this) return;
+         if (this.mount != null || this.tile == null || this.tile.build != this) return;
          int cx = this.tile.x, cy = this.tile.y;
          mindustry.game.Team t = this.team;
 

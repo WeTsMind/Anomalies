@@ -71,6 +71,7 @@ public final class TurretMounts {
       Events.run(EventType.Trigger.beforeGameUpdate, TurretMounts::beforeUpdate);
       Events.run(EventType.Trigger.afterGameUpdate, TurretMounts::afterUpdate);
       Events.run(EventType.Trigger.draw, TurretMounts::draw);
+      Events.run(EventType.Trigger.update, TurretMounts::controlInput);
 
       SaveVersion.addCustomChunk("anomalies-turret-mounts", new SaveFileReader.CustomChunk() {
          @Override
@@ -192,6 +193,22 @@ public final class TurretMounts {
       for (MountedTurret m : mounts) {
          if (Tmp.r1.overlaps(m.x - 20.0F, m.y - 20.0F, 40.0F, 40.0F)) m.draw();
       }
+   }
+
+   /** hold the control key (Ctrl by default) and click a mounted turret to sit in it, like in a vanilla turret */
+   static void controlInput() {
+      if (Vars.headless || !Vars.state.isGame() || Vars.player == null || mounts.isEmpty()) return;
+      if (Core.scene.hasMouse() || Core.scene.hasKeyboard()) return;
+      if (!Core.input.keyDown(mindustry.input.Binding.control) || !Core.input.keyTap(mindustry.input.Binding.select)) return;
+      arc.math.geom.Vec2 v = Core.input.mouseWorld();
+      MountedTurret m = covering(mindustry.core.World.toTile(v.x), mindustry.core.World.toTile(v.y));
+      if (m == null || m.removed || m.build < 1.0F || m.team != Vars.player.team()) return;
+      Unit seat = m.seat().unit();
+      if (seat == null || seat.isPlayer()) return;
+      seat.set(m.x, m.y);
+      seat.rotation(m.rotation);
+      if (!seat.isAdded()) seat.add();
+      mindustry.gen.Call.unitControl(Vars.player, seat);
    }
 
    static boolean inRange(Unit u, BuildPlan p) {
