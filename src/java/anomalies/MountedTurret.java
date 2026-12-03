@@ -71,10 +71,13 @@ public class MountedTurret {
    public boolean construct(mindustry.gen.Unit builder) {
       if (this.build >= 1.0F) return true;
       float step = Time.delta * builder.type.buildSpeed * builder.buildSpeedMultiplier()
-            * Vars.state.rules.buildSpeed(this.team) / Math.max(this.type.buildTime, 1.0F);
+            * Vars.state.rules.buildSpeed(this.team)
+            / Math.max(this.type.buildTime * Vars.state.rules.buildCostMultiplier, 1.0F);
+      boolean free = Vars.state.rules.infiniteResources || this.team.rules().infiniteResources;
+      // sandbox: built at once, like every other block there
+      if (Vars.state.rules.instantBuild && free) step = 1.0F;
       float next = Math.min(1.0F, this.build + step);
 
-      boolean free = Vars.state.rules.infiniteResources || this.team.rules().infiniteResources;
       if (!free) {
          CoreBlock.CoreBuild core = this.team.core();
          if (core == null) return false;
@@ -106,11 +109,10 @@ public class MountedTurret {
 
    public MinigunTurret.MinigunBuild seat() {
       if (this.seat == null) {
-         MinigunTurret.MinigunBuild s = (MinigunTurret.MinigunBuild)this.type.newBuilding();
+         // create() gives it the modules (items ...) the info panel reads
+         MinigunTurret.MinigunBuild s = (MinigunTurret.MinigunBuild)this.type.newBuilding().create(this.type, this.team);
          s.mount = this;
-         s.block = this.type;
          s.tile = Vars.world.tile(this.tx, this.ty);
-         s.team = this.team;
          s.rotation = 0;
          s.set(this.x, this.y);
          this.seat = s;
@@ -198,6 +200,48 @@ public class MountedTurret {
       }
       this.heat = Mathf.approachDelta(this.heat, this.fireTime >= this.type.heatDelay ? 1.0F : 0.0F,
             this.fireTime >= this.type.heatDelay ? 1.0F / 180.0F : 1.0F / 240.0F);
+      this.syncSeat();
+   }
+
+   static java.lang.reflect.Constructor<?> entryCtor;
+   final arc.struct.ObjectMap<Item, mindustry.world.blocks.defense.turrets.ItemTurret.ItemEntry> entries = new arc.struct.ObjectMap<>();
+
+   /** a vanilla ItemTurret ammo entry (its constructor is not public) */
+   mindustry.world.blocks.defense.turrets.ItemTurret.ItemEntry entry(Item item) {
+      mindustry.world.blocks.defense.turrets.ItemTurret.ItemEntry e = this.entries.get(item);
+      if (e != null) return e;
+      try {
+         if (entryCtor == null) {
+            entryCtor = mindustry.world.blocks.defense.turrets.ItemTurret.ItemEntry.class.getDeclaredConstructor(
+                  mindustry.world.blocks.defense.turrets.ItemTurret.class, Item.class, int.class);
+            entryCtor.setAccessible(true);
+         }
+         e = (mindustry.world.blocks.defense.turrets.ItemTurret.ItemEntry)entryCtor.newInstance(this.type, item, 0);
+      } catch (Throwable t) {
+         return null;
+      }
+      this.entries.put(item, e);
+      return e;
+   }
+
+   /**
+    * The seat is a real (vanilla) turret building of this type: hovering the turret shows it, so the info panel is the
+    * normal turret one - health, ammo bar with the ammo kinds, heat. Keep it up to date with the turret.
+    */
+   public void syncSeat() {
+      MinigunTurret.MinigunBuild s = this.seat();
+      s.maxHealth = this.maxHealth();
+      s.health = this.health;
+      s.rotation = this.rotation;
+      s.heat = this.heat;
+      s.totalAmmo = this.totalAmmo;
+      s.ammo.clear();
+      for (ItemStack st : this.ammo) {
+         mindustry.world.blocks.defense.turrets.ItemTurret.ItemEntry e = this.entry(st.item);
+         if (e == null) continue;
+         e.amount = st.amount;
+         s.ammo.add(e);
+      }
    }
 
    void shoot() {
@@ -280,17 +324,13 @@ public class MountedTurret {
     * overflow gate that stands next to it. (Conveyors pointing at an empty cell of the footprint feed it directly.)
     */
    void absorb() {
+      // the blocks under the turret (a conveyor or a router under it, a crafter making ammo, a container ...)
+      sources.clear();
       for (Building h : this.hosts) {
-         if (!h.isValid() || h instanceof CoreBlock.CoreBuild) continue;
-         if (h.items != null && !(h instanceof MultiPart.PartBuild)) {
-            for (Item item : this.type.ammoTypes.keys()) {
-               while (h.items.has(item) && this.acceptAmmo(item)) {
-                  h.items.remove(item, 1);
-                  this.addAmmo(item);
-               }
-            }
-         }
+         Building b = real(h);
+         if (b != null && !sources.contains(b, true)) sources.add(b);
       }
+      for (Building b : sources) this.pullFrom(b, true, true);
 
       // everything around the footprint
       sources.clear();
@@ -298,27 +338,41 @@ public class MountedTurret {
          for (int dy = -2; dy <= 2; dy++) {
             if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue; // the footprint itself
             if (Math.abs(dx) == 2 && Math.abs(dy) == 2) continue; // corners do not touch it
-            Building b = Vars.world.build(this.tx + dx, this.ty + dy);
-            if (b == null || b.team != this.team || sources.contains(b, true)) continue;
-            if (b instanceof MountPart.MountPartBuild || this.hosts.contains(b, true)) continue;
+            Building b = real(Vars.world.build(this.tx + dx, this.ty + dy));
+            if (b == null || b.team != this.team || sources.contains(b, true) || this.isMine(b)) continue;
             sources.add(b);
          }
       }
-      for (Building b : sources) this.pullFrom(b, true);
+      for (Building b : sources) this.pullFrom(b, true, false);
    }
 
    static final Seq<Building> sources = new Seq<>();
 
-   /** is this building (a host or a phantom part) part of the turret */
+   /** a phantom tile of a non-square block stands for that block (it shares its stock) */
+   static Building real(Building b) {
+      if (b instanceof MultiPart.PartBuild) {
+         Building h = ((MultiPart.PartBuild)b).host();
+         return h != null && h.isValid() ? h : null;
+      }
+      return b != null && b.isValid() ? b : null;
+   }
+
+   /** is this building under the turret (a host or a phantom part), by its tiles, not by the cached list */
    boolean isMine(Building b) {
       if (b == null) return false;
       if (b instanceof MountPart.MountPartBuild) return ((MountPart.MountPartBuild)b).mount() == this;
-      return this.hosts.contains(b, true);
+      if (this.covers(b.tile.x, b.tile.y)) return true;
+      Building r = real(b);
+      return r != null && r != b && this.covers(r.tile.x, r.tile.y);
    }
 
-   /** takes ammo out of a source next to the turret; `hop` = may also look one block further back */
-   void pullFrom(Building b, boolean hop) {
+   /**
+    * takes ammo out of a source; `hop` = may also look one block further back (through sorters and gates),
+    * `under` = the block stands under the turret (then a conveyor gives up whatever it carries, wherever it points)
+    */
+   void pullFrom(Building b, boolean hop, boolean under) {
       mindustry.world.Block block = b.block;
+      if (b instanceof CoreBlock.CoreBuild || b instanceof MountPart.MountPartBuild) return;
       if (block instanceof mindustry.world.blocks.defense.turrets.Turret) return;
 
       // unloader: it has no stock of its own, it takes straight from the storage next to it
@@ -343,16 +397,14 @@ public class MountedTurret {
       if (passThrough) {
          if (!hop) return;
          for (Building f : b.proximity) {
-            if (f != null && f.team == this.team && f.block.rotate && f.front() == b && !this.isMine(f)) this.pullFrom(f, false);
+            if (f != null && f.team == this.team && f.block.rotate && f.front() == b && !this.isMine(f)) this.pullFrom(f, false, false);
          }
          return;
       }
 
       if (b.items == null) return;
-      // storages do not push anything by themselves (use an unloader)
-      if (block instanceof mindustry.world.blocks.storage.StorageBlock) return;
-      // conveyors and ducts only when they point into the turret
-      if (block.rotate && !this.isMine(b.front())) return;
+      // conveyors and ducts next to the turret only when they point into it
+      if (!under && block.rotate && !this.isMine(b.front())) return;
       // a bridge that passes its items on to another bridge is not an end
       if (b instanceof mindustry.world.blocks.distribution.ItemBridge.ItemBridgeBuild
             && block instanceof mindustry.world.blocks.distribution.ItemBridge) {
@@ -363,7 +415,11 @@ public class MountedTurret {
       for (Item item : this.type.ammoTypes.keys()) {
          // never take what a block needs for its own work
          if (block.consumesItem(item)) continue;
-         if (b.items.has(item) && this.acceptAmmo(item) && b.removeStack(item, 1) > 0) this.addAmmo(item);
+         // several at a time, so a fast belt or a full block is not held up
+         for (int n = 0; n < 10 && b.items.has(item) && this.acceptAmmo(item); n++) {
+            if (b.removeStack(item, 1) <= 0) break;
+            this.addAmmo(item);
+         }
       }
    }
 

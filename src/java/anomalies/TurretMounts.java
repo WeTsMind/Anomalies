@@ -72,10 +72,13 @@ public final class TurretMounts {
       Events.run(EventType.Trigger.afterGameUpdate, TurretMounts::afterUpdate);
       Events.run(EventType.Trigger.draw, TurretMounts::draw);
       Events.run(EventType.Trigger.update, TurretMounts::controlInput);
+      Events.run(EventType.Trigger.uiDrawBegin, TurretMounts::hoverBegin);
+      Events.run(EventType.Trigger.uiDrawEnd, TurretMounts::hoverEnd);
 
       SaveVersion.addCustomChunk("anomalies-turret-mounts", new SaveFileReader.CustomChunk() {
          @Override
          public void write(DataOutput out) throws IOException {
+            hoverEnd();
             Writes w = new Writes(out);
             // negative first number = format version (old saves start right with the count)
             w.i(-2);
@@ -174,7 +177,51 @@ public final class TurretMounts {
 
    // ---------------------------------------------------------------- per frame
 
+   // ---------------------------------------------------------------- hover info
+
+   static Tile swapTile;
+   static Building swapOld, swapSeat;
+   /** the block under the hovered turret (shown in the turret's panel below the turret), null over an empty part */
+   public static Building hoverUnder;
+
+   /** the turret under the mouse, finished, or null */
+   static MountedTurret hovered() {
+      if (Vars.headless || Vars.world == null || !Vars.state.isGame() || mounts.isEmpty()) return null;
+      arc.math.geom.Vec2 v = Core.input.mouseWorld();
+      Tile t = Vars.world.tileWorld(v.x, v.y);
+      if (t == null) return null;
+      MountedTurret m = covering(t.x, t.y);
+      return m == null || m.removed || m.build < 1.0F ? null : m;
+   }
+
+   /**
+    * The info panel shows whatever building is on the hovered tile. For the time the UI is updated and drawn the
+    * hovered tile of a turret (a block under it or its empty part) shows the turret instead: the normal turret panel.
+    */
+   static void hoverBegin() {
+      hoverEnd();
+      MountedTurret m = hovered();
+      if (m == null) return;
+      arc.math.geom.Vec2 v = Core.input.mouseWorld();
+      Tile t = Vars.world.tileWorld(v.x, v.y);
+      if (t == null || t.build == null) return;
+      hoverUnder = t.build instanceof MountPart.MountPartBuild ? null : t.build;
+      m.syncSeat();
+      swapTile = t;
+      swapOld = t.build;
+      swapSeat = m.seat();
+      t.build = swapSeat;
+   }
+
+   static void hoverEnd() {
+      if (swapTile != null && swapTile.build == swapSeat) swapTile.build = swapOld;
+      swapTile = null;
+      swapOld = null;
+      swapSeat = null;
+   }
+
    static void beforeUpdate() {
+      hoverEnd();
       restore();
       if (!Vars.state.isGame()) return;
       handlePlans();
@@ -192,6 +239,13 @@ public final class TurretMounts {
       Core.camera.bounds(Tmp.r1);
       for (MountedTurret m : mounts) {
          if (Tmp.r1.overlaps(m.x - 20.0F, m.y - 20.0F, 40.0F, 40.0F)) m.draw();
+      }
+      // hovering the turret (or a block under it) shows its range, like a turret
+      MountedTurret h = Core.scene.hasMouse() ? null : hovered();
+      if (h != null) {
+         arc.graphics.g2d.Draw.z(mindustry.graphics.Layer.overlayUI);
+         mindustry.graphics.Drawf.dashCircle(h.x, h.y, h.type.range, h.team.color);
+         arc.graphics.g2d.Draw.reset();
       }
    }
 

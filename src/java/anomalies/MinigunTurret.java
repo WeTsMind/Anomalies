@@ -332,6 +332,33 @@ public class MinigunTurret extends ItemTurret {
       public void draw() {
          Draw.rect(MinigunTurret.this.region, this.x, this.y);
       }
+
+      /** a mounted turret's panel: the turret, and under it the panel of the hovered block the turret stands on */
+      @Override
+      public void display(arc.scene.ui.layout.Table table) {
+         super.display(table);
+         if (this.mount == null) return;
+         mindustry.gen.Building[] shown = {null};
+         table.row();
+         table.table(t -> {
+            t.left();
+            Runnable rebuild = () -> {
+               t.clearChildren();
+               mindustry.gen.Building u = TurretMounts.hoverUnder;
+               shown[0] = u;
+               if (u == null || !u.isValid()) return;
+               t.image().color(mindustry.graphics.Pal.gray).height(3.0F).growX().padTop(6.0F).padBottom(6.0F).row();
+               t.table(inner -> {
+                  inner.left();
+                  u.display(inner);
+               }).growX().left();
+            };
+            rebuild.run();
+            t.update(() -> {
+               if (TurretMounts.hoverUnder != shown[0]) rebuild.run();
+            });
+         }).growX().left();
+      }
    }
 
 }

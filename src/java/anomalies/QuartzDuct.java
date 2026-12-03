@@ -170,10 +170,15 @@ public class QuartzDuct extends Block implements Autotiler {
 
       @Override
       public int removeStack(Item item, int amount) {
-         // only the item already waiting at the front edge can be taken (a turret standing on the block it feeds)
-         if (amount <= 0 || this.count == 0 || this.queue[0] != item || this.progress[0] < 1.0F) return 0;
+         // takes the item of that kind closest to the front (e.g. a turret standing on the block the duct feeds)
+         if (amount <= 0 || this.count == 0) return 0;
+         int at = -1;
+         for (int i = 0; i < this.count; i++) {
+            if (this.queue[i] == item) { at = i; break; }
+         }
+         if (at < 0) return 0;
          this.items.remove(item, 1);
-         for (int i = 1; i < this.count; i++) {
+         for (int i = at + 1; i < this.count; i++) {
             this.queue[i - 1] = this.queue[i];
             this.progress[i - 1] = this.progress[i];
             this.from[i - 1] = this.from[i];
