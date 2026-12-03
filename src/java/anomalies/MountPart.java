@@ -29,7 +29,8 @@ public class MountPart extends Block {
       this.solid = true;
       this.update = true;
       this.destructible = true;
-      this.breakable = false;
+      // can be picked for deconstruction: the order is taken over by TurretMounts and takes the turret down
+      this.breakable = true;
       this.rebuildable = false;
       this.hasItems = false;
       this.buildVisibility = BuildVisibility.hidden;

@@ -2,6 +2,8 @@ package anomalies;
 
 import arc.Core;
 import arc.Events;
+import arc.math.Mathf;
+import arc.math.geom.Point2;
 import arc.struct.Queue;
 import arc.struct.Seq;
 import arc.util.Tmp;
@@ -18,13 +20,8 @@ import mindustry.game.Team;
 import mindustry.gen.Building;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
-import mindustry.input.DesktopInput;
-import mindustry.input.InputHandler;
-import mindustry.input.MobileInput;
 import mindustry.io.SaveFileReader;
 import mindustry.io.SaveVersion;
-import mindustry.type.ItemStack;
-import mindustry.world.Block;
 import mindustry.world.Build;
 import mindustry.world.Tile;
 import mindustry.world.blocks.ConstructBlock;
@@ -34,9 +31,13 @@ import mindustry.world.blocks.storage.CoreBlock;
  * Turrets that stand on top of other blocks. Vanilla Mindustry keeps one building per tile, so a mounted turret is not
  * a tile building: it is kept here, updated, drawn and saved (as a custom save chunk) by this class.
  * <ul>
- *    <li>Placing: the input accepts the turret over the player's own 1x1, 2x2 and 3x3 blocks (also the non-square
- *    ones) that fit fully under its 3x3 footprint, and over bare ground. A builder in range turns the plan into a
- *    turret straight away (the cost is paid at once), and the turret then assembles itself for 2 s.</li>
+ *    <li>Placing: {@link MinigunTurret#canReplace} and {@link MinigunTurret#canPlaceOn} make the game's own placement
+ *    check accept the turret over the player's own blocks that fit fully under it (works with any input, also with
+ *    mods that replace the input).</li>
+ *    <li>Building: the game's builder logic would tear the blocks down, so for the time of the game update the
+ *    minigun plans are taken out of the builders' queues. A builder whose nearest job is a minigun builds it here,
+ *    step by step like a normal construction site (its build speed, items taken from the core as it grows), with its
+ *    usual build beam; its other jobs wait meanwhile, like in vanilla.</li>
  *    <li>Breaking: a deconstruct order on the turret, or on a block under it, takes the turret down first (refunded
  *    like any deconstructed block); the block below stays.</li>
  * </ul>
@@ -46,6 +47,18 @@ public final class TurretMounts {
    public static MountPart part;
    public static MinigunTurret minigun;
 
+   /** minigun plans taken out of a builder's queue for the time of the game update */
+   static final class Hidden {
+      Unit unit;
+      Seq<BuildPlan> plans = new Seq<>();
+      /** the plan the unit is working on: goes back to the front of the queue */
+      BuildPlan active;
+      boolean paused;
+      float alpha;
+   }
+
+   static final Seq<Hidden> hidden = new Seq<>();
+
    private TurretMounts() {
    }
 
@@ -53,16 +66,18 @@ public final class TurretMounts {
       minigun = turret;
       part = new MountPart("minigun-turret-part");
 
-      Events.on(EventType.WorldLoadBeginEvent.class, e -> mounts.clear());
-      Events.on(EventType.ResetEvent.class, e -> mounts.clear());
-      Events.on(EventType.ClientLoadEvent.class, e -> installInput());
-      Events.run(EventType.Trigger.update, TurretMounts::update);
+      Events.on(EventType.WorldLoadBeginEvent.class, e -> { hidden.clear(); mounts.clear(); });
+      Events.on(EventType.ResetEvent.class, e -> { hidden.clear(); mounts.clear(); });
+      Events.run(EventType.Trigger.beforeGameUpdate, TurretMounts::beforeUpdate);
+      Events.run(EventType.Trigger.afterGameUpdate, TurretMounts::afterUpdate);
       Events.run(EventType.Trigger.draw, TurretMounts::draw);
 
       SaveVersion.addCustomChunk("anomalies-turret-mounts", new SaveFileReader.CustomChunk() {
          @Override
          public void write(DataOutput out) throws IOException {
             Writes w = new Writes(out);
+            // negative first number = format version (old saves start right with the count)
+            w.i(-2);
             w.i(mounts.size);
             for (MountedTurret m : mounts) m.write(w);
          }
@@ -71,8 +86,10 @@ public final class TurretMounts {
          public void read(DataInput in) throws IOException {
             mounts.clear();
             Reads r = new Reads(in);
-            int n = r.i();
-            for (int i = 0; i < n; i++) mounts.add(MountedTurret.read(r, minigun));
+            int first = r.i();
+            int version = first < 0 ? -first : 1;
+            int n = first < 0 ? r.i() : first;
+            for (int i = 0; i < n; i++) mounts.add(MountedTurret.read(r, minigun, version));
          }
       });
    }
@@ -106,17 +123,25 @@ public final class TurretMounts {
    /** can a turret centred on (cx, cy) go there: bare ground or own blocks that fit fully under it */
    public static boolean validMount(Team team, int cx, int cy) {
       if (Vars.world == null) return false;
+      MountedTurret site = at(Point2.pack(cx, cy));
       for (int dx = -1; dx <= 1; dx++) {
          for (int dy = -1; dy <= 1; dy++) {
             Tile t = Vars.world.tile(cx + dx, cy + dy);
-            if (t == null || covering(t.x, t.y) != null) return false;
+            if (t == null) return false;
+            MountedTurret other = covering(t.x, t.y);
+            // the own construction site of this very plan is fine
+            if (other != null && other != site) return false;
             Building b = t.build;
             if (b == null) {
                if (!Build.validPlaceIgnoreUnits(part, team, t.x, t.y, 0, false, true)) return false;
                continue;
             }
+            if (b instanceof MountPart.MountPartBuild) {
+               if (site != null && ((MountPart.MountPartBuild)b).link == site.pos()) continue;
+               return false;
+            }
             if (b.team != team || b instanceof CoreBlock.CoreBuild || b instanceof ConstructBlock.ConstructBuild
-                  || b instanceof MountPart.MountPartBuild || b.block.size > 3) {
+                  || b.block.size > 3) {
                return false;
             }
             int minx = b.tile.x + b.block.sizeOffset, miny = b.tile.y + b.block.sizeOffset;
@@ -148,13 +173,17 @@ public final class TurretMounts {
 
    // ---------------------------------------------------------------- per frame
 
-   static void update() {
-      if (!Vars.headless && Vars.control != null) installInput();
-      if (!Vars.state.isGame() || Vars.state.isPaused()) return;
+   static void beforeUpdate() {
+      restore();
+      if (!Vars.state.isGame()) return;
       handlePlans();
       for (int i = mounts.size - 1; i >= 0; i--) {
          if (i < mounts.size) mounts.get(i).update();
       }
+   }
+
+   static void afterUpdate() {
+      restore();
    }
 
    static void draw() {
@@ -165,89 +194,96 @@ public final class TurretMounts {
       }
    }
 
-   /** builders in range turn turret plans into turrets, and take turrets down before the blocks under them */
+   static boolean inRange(Unit u, BuildPlan p) {
+      return Vars.state.rules.infiniteResources || u.within(p.drawx(), p.drawy(), u.type.buildRange);
+   }
+
    static void handlePlans() {
       for (Unit u : Groups.unit) {
-         if (!u.canBuild() || !u.updateBuilding()) continue;
+         if (!u.canBuild()) continue;
          Queue<BuildPlan> q = u.plans();
          if (q.isEmpty()) continue;
-         for (int i = q.size - 1; i >= 0; i--) {
-            BuildPlan p = q.get(i);
-            if (!u.within(p.drawx(), p.drawy(), u.type.buildRange)) continue;
-            if (!p.breaking && p.block instanceof MinigunTurret) {
-               q.removeIndex(i);
-               MinigunTurret type = (MinigunTurret)p.block;
-               if (!validMount(u.team, p.x, p.y)) continue;
-               if (!pay(u.team, type)) {
-                  if (u.isLocal() && !Vars.headless) {
-                     Vars.ui.showInfoToast(Core.bundle.get("anomalies.mount.noresources", "Not enough resources"), 3.0F);
-                  }
-                  continue;
-               }
-               spawn(type, u.team, p.x, p.y, 0.0F);
-               Fx.placeBlock.at(p.drawx(), p.drawy(), type.size);
-            } else if (p.breaking) {
+
+         // deconstruct orders on a minigun (or on a block under one): the minigun comes off first
+         if (u.updateBuilding()) {
+            for (int i = q.size - 1; i >= 0; i--) {
+               BuildPlan p = q.get(i);
+               if (!p.breaking || !inRange(u, p)) continue;
                MountedTurret m = forBreak(p.x, p.y);
                if (m == null || m.team != u.team) continue;
                q.removeIndex(i);
                m.deconstruct();
             }
          }
+         if (q.isEmpty()) continue;
+
+         // the job the builder works on now: the first one in reach (the vanilla rule)
+         BuildPlan job = null;
+         if (u.updateBuilding()) {
+            for (BuildPlan p : q) {
+               if (inRange(u, p)) { job = p; break; }
+            }
+         }
+
+         Hidden h = null;
+         for (int i = q.size - 1; i >= 0; i--) {
+            BuildPlan p = q.get(i);
+            if (p.breaking || !(p.block instanceof MinigunTurret)) continue;
+            if (h == null) { h = new Hidden(); h.unit = u; }
+            h.plans.insert(0, p);
+            q.removeIndex(i);
+         }
+         if (h == null) continue;
+         hidden.add(h);
+
+         if (job == null || job.breaking || !(job.block instanceof MinigunTurret)) continue;
+         MinigunTurret type = (MinigunTurret)job.block;
+         MountedTurret site = at(Point2.pack(job.x, job.y));
+         if (site != null && (site.type != type || site.team != u.team || site.build >= 1.0F)) {
+            // something else stands there already
+            h.plans.remove(job, true);
+            continue;
+         }
+         if (site == null) {
+            if (!validMount(u.team, job.x, job.y)) {
+               h.plans.remove(job, true);
+               continue;
+            }
+            site = spawn(type, u.team, job.x, job.y, 0.0F);
+         }
+         boolean done = site.construct(u);
+         job.progress = site.build;
+         if (done) {
+            h.plans.remove(job, true);
+            Fx.placeBlock.at(site.x, site.y, type.size);
+            site.refresh();
+         } else {
+            h.active = job;
+         }
+         // while it builds the minigun the unit does not work on anything else (like a vanilla builder)
+         h.alpha = u.buildAlpha();
+         h.paused = true;
+         u.updateBuilding(false);
       }
    }
 
-   static boolean pay(Team team, Block type) {
-      if (Vars.state.rules.infiniteResources || team.rules().infiniteResources || Vars.state.rules.editor) return true;
-      CoreBlock.CoreBuild core = team.core();
-      float mult = Vars.state.rules.buildCostMultiplier;
-      if (core == null || !core.items.has(type.requirements, mult)) return false;
-      for (ItemStack s : type.requirements) core.items.remove(s.item, Math.round(s.amount * mult));
-      return true;
-   }
-
-   // ---------------------------------------------------------------- input
-
-   static void installInput() {
-      InputHandler in = Vars.control.input;
-      if (in == null) return;
-      if (in.getClass() == DesktopInput.class) Vars.control.setInput(new Desktop());
-      else if (in.getClass() == MobileInput.class) Vars.control.setInput(new Mobile());
-   }
-
-   static boolean placeCheck(InputHandler in, int x, int y, Block type) {
-      return TurretMounts.validMount(Vars.player.team(), x, y);
-   }
-
-   static boolean breakCheck(int x, int y) {
-      Tile t = Vars.world.tile(x, y);
-      return t != null && t.build instanceof MountPart.MountPartBuild && t.build.team == Vars.player.team();
-   }
-
-   /** desktop input that knows turrets may stand on blocks */
-   public static class Desktop extends DesktopInput {
-      @Override
-      public boolean validPlace(int x, int y, Block type, int rotation, BuildPlan ignore, boolean checkPlans) {
-         if (type instanceof MinigunTurret) return placeCheck(this, x, y, type);
-         return super.validPlace(x, y, type, rotation, ignore, checkPlans);
+   /** puts the minigun plans back, so the player sees them, the beam is drawn and plans can be cancelled */
+   static void restore() {
+      for (Hidden h : hidden) {
+         Unit u = h.unit;
+         if (u == null || !u.isValid()) continue;
+         Queue<BuildPlan> q = u.plans();
+         for (BuildPlan p : h.plans) {
+            if (p == h.active) continue;
+            q.addLast(p);
+         }
+         if (h.active != null) q.addFirst(h.active);
+         if (h.paused) {
+            u.updateBuilding(true);
+            // the paused builder logic let the beam fade; keep it lit
+            u.buildAlpha(Mathf.lerpDelta(h.alpha, 1.0F, 0.1F));
+         }
       }
-
-      @Override
-      public boolean validBreak(int x, int y) {
-         return breakCheck(x, y) || super.validBreak(x, y);
-      }
-   }
-
-   /** mobile input that knows turrets may stand on blocks */
-   public static class Mobile extends MobileInput {
-      @Override
-      public boolean validPlace(int x, int y, Block type, int rotation, BuildPlan ignore, boolean checkPlans) {
-         if (type instanceof MinigunTurret) return placeCheck(this, x, y, type);
-         return super.validPlace(x, y, type, rotation, ignore, checkPlans);
-      }
-
-      @Override
-      public boolean validBreak(int x, int y) {
-         return breakCheck(x, y) || super.validBreak(x, y);
-      }
+      hidden.clear();
    }
 }

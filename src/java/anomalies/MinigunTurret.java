@@ -21,6 +21,7 @@ import mindustry.gen.Sounds;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
+import mindustry.graphics.Shaders;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
@@ -48,7 +49,6 @@ public class MinigunTurret extends ItemTurret {
    public static final float WING_ANGLE = 25.0F;
 
    public float mountHealth = 1600.0F;
-   public float buildTime = 120.0F;
    public float barrelRecoil = 1.25F;
    /** ticks of non-stop fire before the barrels start to heat up */
    public float heatDelay = 600.0F;
@@ -60,11 +60,13 @@ public class MinigunTurret extends ItemTurret {
       this.size = 3;
       this.health = (int)this.mountHealth;
       this.range = 20 * Vars.tilesize;
-      this.reload = 30.0F;
+      // 7 shots per second
+      this.reload = 60.0F / 7.0F;
       this.rotateSpeed = 6.0F;
-      this.maxAmmo = 40;
+      this.maxAmmo = 100;
       this.inaccuracy = 2.0F;
-      this.shootSound = Sounds.shootDuo;
+      // heavy shot: the tank cannon sound, mixed with a quieter duo crack in MountedTurret.shoot
+      this.shootSound = Sounds.shootTank;
       this.targetAir = true;
       this.targetGround = true;
       this.buildType = MinigunBuild::new;
@@ -177,6 +179,48 @@ public class MinigunTurret extends ItemTurret {
       Draw.rect(this.region, plan.drawx(), plan.drawy());
    }
 
+   /**
+    * The game's own placement check asks the NEW block whether it may stand over an existing one
+    * (Building.canBeReplaced -> newBlock.canReplace(oldBlock)), and then also demands that the old block lies fully
+    * inside the new one. So saying "yes" here lets the minigun go over the player's own blocks of up to 3x3 that fit
+    * fully under it, with any input handler (other mods replace the input too). It never really replaces them: the
+    * plan is taken over by TurretMounts.
+    */
+   @Override
+   public boolean canReplace(mindustry.world.Block other) {
+      if (other == this || other.size > 3) return false;
+      if (other instanceof mindustry.world.blocks.storage.CoreBlock || other instanceof MountPart
+            || other instanceof mindustry.world.blocks.ConstructBlock) {
+         return false;
+      }
+      return true;
+   }
+
+   /** the rest of the rules: not over another minigun, not over cores or enemy blocks, floor buildable */
+   @Override
+   public boolean canPlaceOn(mindustry.world.Tile tile, mindustry.game.Team team, int rotation) {
+      return TurretMounts.validMount(team, tile.x, tile.y);
+   }
+
+   /** a minigun still being built: the usual build shader over its icon */
+   public void drawConstruct(MountedTurret m) {
+      if (Shaders.blockbuild == null) return;
+      TextureRegion icon = this.fullIcon;
+      float p = Math.max(m.build, 0.0001F);
+      Draw.draw(Layer.blockBuilding, () -> {
+         Draw.color(Pal.accent, Pal.remove, 0.0F);
+         Shaders.blockbuild.region = icon;
+         Shaders.blockbuild.time = Time.time;
+         Shaders.blockbuild.alpha = 1.0F;
+         Shaders.blockbuild.progress = p;
+         Draw.shader(Shaders.blockbuild);
+         Draw.rect(icon, m.x, m.y);
+         Draw.flush();
+         Draw.shader();
+         Draw.color();
+      });
+   }
+
    @Override
    public void drawPlace(int x, int y, int rotation, boolean valid) {
       super.drawPlace(x, y, rotation, valid);
@@ -224,7 +268,11 @@ public class MinigunTurret extends ItemTurret {
          Tmp.v1.set((px - 64.0F) / 4.0F, (64.0F - py) / 4.0F).rotate(rot);
          float swing = (w == 0 ? WING_ANGLE : -WING_ANGLE) * m.wing;
          TextureRegion r = this.wingRegions[w];
-         Draw.rect(r, m.x + Tmp.v1.x, m.y + Tmp.v1.y, 32.0F, 32.0F, px / 4.0F, (128.0F - py) / 4.0F, rot + swing);
+         // Draw.rect takes the sprite centre and turns it around (bottom-left + origin), i.e. around the hinge:
+         // the centre goes where it must be so that the hinge lands on its place in the turned turret
+         float hx = m.x + Tmp.v1.x, hy = m.y + Tmp.v1.y;
+         float lx = (px - 64.0F) / 4.0F, ly = (64.0F - py) / 4.0F;
+         Draw.rect(r, hx - lx, hy - ly, 32.0F, 32.0F, px / 4.0F, (128.0F - py) / 4.0F, rot + swing);
       }
       Draw.rect(this.bodyRegion, m.x, m.y, rot);
       Draw.reset();

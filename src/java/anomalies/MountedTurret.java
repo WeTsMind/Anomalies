@@ -37,6 +37,8 @@ public class MountedTurret {
    public float rotation = 90.0F, health;
    /** 0..1 while it is being built; the turret does nothing until 1 */
    public float build = 1.0F;
+   /** items already taken from the core for the construction, per requirement */
+   public int[] taken;
    /** ammo stock, the last entry is fired first (like vanilla turrets) */
    public final Seq<ItemStack> ammo = new Seq<>();
    public int totalAmmo;
@@ -58,6 +60,41 @@ public class MountedTurret {
       this.x = tx * Vars.tilesize + type.offset;
       this.y = ty * Vars.tilesize + type.offset;
       this.health = type.mountHealth;
+      this.taken = new int[type.requirements.length];
+   }
+
+   /**
+    * One builder's work for one tick, like a vanilla construction site: progress grows with the builder's speed, and
+    * the items are taken from the core bit by bit as it grows. Without the items it waits.
+    * @return true when the turret is finished
+    */
+   public boolean construct(mindustry.gen.Unit builder) {
+      if (this.build >= 1.0F) return true;
+      float step = Time.delta * builder.type.buildSpeed * builder.buildSpeedMultiplier()
+            * Vars.state.rules.buildSpeed(this.team) / Math.max(this.type.buildTime, 1.0F);
+      float next = Math.min(1.0F, this.build + step);
+
+      boolean free = Vars.state.rules.infiniteResources || this.team.rules().infiniteResources;
+      if (!free) {
+         CoreBlock.CoreBuild core = this.team.core();
+         if (core == null) return false;
+         float mult = Vars.state.rules.buildCostMultiplier;
+         ItemStack[] req = this.type.requirements;
+         // first check that the core has everything this step needs, then take it
+         for (int i = 0; i < req.length; i++) {
+            int want = Math.round(req[i].amount * mult * next) - this.taken[i];
+            if (want > 0 && !core.items.has(req[i].item, want)) return false;
+         }
+         for (int i = 0; i < req.length; i++) {
+            int want = Math.round(req[i].amount * mult * next) - this.taken[i];
+            if (want > 0) {
+               core.items.remove(req[i].item, want);
+               this.taken[i] += want;
+            }
+         }
+      }
+      this.build = next;
+      return this.build >= 1.0F;
    }
 
    public float maxHealth() {
@@ -82,10 +119,8 @@ public class MountedTurret {
          this.refresh();
       }
 
-      if (this.build < 1.0F) {
-         this.build = Math.min(1.0F, this.build + Time.delta / this.type.buildTime);
-         return;
-      }
+      // still being built: builders move it on (TurretMounts), it does nothing itself
+      if (this.build < 1.0F) return;
 
       if ((this.absorbTimer += Time.delta) >= 6.0F) {
          this.absorbTimer = 0.0F;
@@ -142,7 +177,9 @@ public class MountedTurret {
       bullet.create(null, this.team, bx, by, this.rotation + Mathf.range(this.type.inaccuracy));
       bullet.shootEffect.at(bx, by, this.rotation);
       bullet.smokeEffect.at(bx, by, this.rotation);
-      this.type.shootSound.at(bx, by, Mathf.random(0.9F, 1.1F));
+      // a heavy boom with a sharp crack on top
+      this.type.shootSound.at(bx, by, Mathf.random(1.15F, 1.3F), 0.9F);
+      mindustry.gen.Sounds.shootDuo.at(bx, by, Mathf.random(0.85F, 0.95F), 1.0F);
 
       this.recoil[i] = 1.0F;
       this.barrel = (i + 1) % 3;
@@ -247,10 +284,12 @@ public class MountedTurret {
    public void deconstruct() {
       CoreBlock.CoreBuild core = this.team.core();
       if (core != null && !Vars.state.rules.infiniteResources && !this.team.rules().infiniteResources) {
-         float mult = Vars.state.rules.deconstructRefundMultiplier * Mathf.clamp(this.build);
-         for (ItemStack s : this.type.requirements) {
-            int give = Math.min(Math.round(s.amount * mult), core.storageCapacity - core.items.get(s.item));
-            if (give > 0) core.items.add(s.item, give);
+         float mult = Vars.state.rules.deconstructRefundMultiplier;
+         ItemStack[] req = this.type.requirements;
+         for (int i = 0; i < req.length; i++) {
+            // what was really spent on it (an unfinished one gives back only part)
+            int give = Math.min(Math.round(this.taken[i] * mult), core.storageCapacity - core.items.get(req[i].item));
+            if (give > 0) core.items.add(req[i].item, give);
          }
       }
       Fx.breakBlock.at(this.x, this.y, this.type.size);
@@ -272,7 +311,8 @@ public class MountedTurret {
 
    public void draw() {
       if (this.removed) return;
-      this.type.drawMount(this, Mathf.clamp(this.build));
+      if (this.build < 1.0F) this.type.drawConstruct(this);
+      else this.type.drawMount(this, 1.0F);
    }
 
    public void write(Writes w) {
@@ -287,9 +327,11 @@ public class MountedTurret {
          w.s(s.item.id);
          w.i(s.amount);
       }
+      w.b(this.taken.length);
+      for (int t : this.taken) w.i(t);
    }
 
-   public static MountedTurret read(Reads r, MinigunTurret type) {
+   public static MountedTurret read(Reads r, MinigunTurret type, int version) {
       int tx = r.i(), ty = r.i();
       Team team = Team.get(r.b());
       MountedTurret m = new MountedTurret(type, team, tx, ty);
@@ -304,6 +346,15 @@ public class MountedTurret {
             m.ammo.add(new ItemStack(item, amount));
             m.totalAmmo += amount;
          }
+      }
+      // saves from before the step-by-step construction have no record of the spent items
+      int tn = version >= 2 ? r.b() : 0;
+      if (version < 2) {
+         for (int i = 0; i < m.taken.length; i++) m.taken[i] = Math.round(type.requirements[i].amount * m.build);
+      }
+      for (int i = 0; i < tn; i++) {
+         int v = r.i();
+         if (i < m.taken.length) m.taken[i] = v;
       }
       return m;
    }
