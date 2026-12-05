@@ -3,6 +3,8 @@ package anomalies;
 import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
+import mindustry.core.World;
 import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
@@ -82,6 +84,52 @@ public class QuartzBridge extends ItemBridge {
          return false;
       }
       return !checkDouble || ((ItemBridgeBuild)other.build).link != tile.pos();
+   }
+
+   /** the colours of the strip sprite (quartz-bridge-conveyor-bridge.png): the rails and the see-through glass */
+   static final Color RAIL = Color.valueOf("9f9993ff"), GLASS = Color.valueOf("ededed88");
+
+   /** clipping result (x, y pairs) and scratch */
+   static final float[] poly = new float[32], scratch = new float[32];
+
+   /** clips the convex quad (in order) to the rectangle; the polygon goes to `poly`, returns its point count */
+   static int clipQuad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy,
+                       float minx, float miny, float maxx, float maxy) {
+      float[] in = poly, out = scratch;
+      in[0] = ax; in[1] = ay; in[2] = bx; in[3] = by; in[4] = cx; in[5] = cy; in[6] = dx; in[7] = dy;
+      int n = 4;
+      for (int edge = 0; edge < 4 && n > 0; edge++) {
+         int m = 0;
+         for (int i = 0; i < n; i++) {
+            float px = in[i * 2], py = in[i * 2 + 1];
+            int j = (i + 1) % n;
+            float qx = in[j * 2], qy = in[j * 2 + 1];
+            float dp = side(edge, px, py, minx, miny, maxx, maxy), dq = side(edge, qx, qy, minx, miny, maxx, maxy);
+            if (dp >= 0.0F) {
+               out[m++] = px;
+               out[m++] = py;
+            }
+            if ((dp >= 0.0F) != (dq >= 0.0F)) {
+               float t = dp / (dp - dq);
+               out[m++] = px + (qx - px) * t;
+               out[m++] = py + (qy - py) * t;
+            }
+         }
+         n = m / 2;
+         float[] tmp = in; in = out; out = tmp;
+      }
+      if (in != poly) System.arraycopy(in, 0, poly, 0, n * 2);
+      return n;
+   }
+
+   /** signed distance inside the given rectangle edge (>= 0 = inside) */
+   static float side(int edge, float x, float y, float minx, float miny, float maxx, float maxy) {
+      switch (edge) {
+         case 0: return x - minx;
+         case 1: return maxx - x;
+         case 2: return y - miny;
+         default: return maxy - y;
+      }
    }
 
    /** direction 0..3 (right, up, left, down) closest to the line from (x1,y1) to (x2,y2) */
@@ -186,16 +234,62 @@ public class QuartzBridge extends ItemBridge {
 
       /** layer of the bridge over open ground: above ground units (wall climbers are drawn higher still) */
       static final float HIGH = Layer.power;
-      /** layer where the bridge passes a block: just under the block sprites, so the block hides it */
-      static final float LOW = Layer.block - 0.1F;
+      /**
+       * layer where the bridge passes a turret: over the blocks and the turret's base, under its head (and under the
+       * base of a turret standing on blocks, which is drawn just below the heads)
+       */
+      static final float LOW = Layer.turret - 1.1F;
 
-      /** is the bridge hidden at this world point: a block stands there (not one of the two bridge ends) or a turret */
+      /** does the bridge go under a turret at this world point */
       boolean hidden(float px, float py, Tile end) {
-         Tile t = Vars.world.tileWorld(px, py);
+         return this.hiddenTile(Vars.world.tileWorld(px, py), end);
+      }
+
+      /** does the bridge go under a turret on this tile (over every other block it stays on top) */
+      boolean hiddenTile(Tile t, Tile end) {
          if (t == null) return false;
          if (TurretMounts.covering(t.x, t.y) != null) return true;
-         if (t == this.tile || t == end) return false;
-         return t.build != null;
+         return t.build != null && t.build.block instanceof mindustry.world.blocks.defense.turrets.BaseTurret;
+      }
+
+      /**
+       * The strip, centre to centre (in under the rings), cut exactly along the tile borders: the pieces over open
+       * ground go above the units, the pieces over a block go under that block. The strip sprite is three bands across
+       * (rail, see-through glass, rail) and the same all along, so it is drawn as filled bands clipped to each tile.
+       */
+      void drawStrip(Tile end, float ox, float oy, float cx, float cy) {
+         float w = QuartzBridge.this.bridgeWidth;
+         float nx = -cy, ny = cx; // across the strip
+         float ts = Vars.tilesize;
+         int x0 = World.toTile(Math.min(this.x, ox) - w), x1 = World.toTile(Math.max(this.x, ox) + w);
+         int y0 = World.toTile(Math.min(this.y, oy) - w), y1 = World.toTile(Math.max(this.y, oy) + w);
+         float alpha = Renderer.bridgeOpacity;
+         for (int tx = x0; tx <= x1; tx++) {
+            for (int ty = y0; ty <= y1; ty++) {
+               Tile t = Vars.world.tile(tx, ty);
+               float rx0 = tx * ts - ts / 2.0F, ry0 = ty * ts - ts / 2.0F;
+               Draw.z(this.hiddenTile(t, end) ? LOW : HIGH);
+               for (int band = 0; band < 3; band++) {
+                  // offsets across the strip of this band (sprite rows 0-3 rail, 4-19 glass, 20-23 rail; 24 rows = w)
+                  float a = band == 0 ? -0.5F : band == 1 ? -0.5F + 4.0F / 24.0F : 0.5F - 4.0F / 24.0F;
+                  float b = band == 0 ? -0.5F + 4.0F / 24.0F : band == 1 ? 0.5F - 4.0F / 24.0F : 0.5F;
+                  a *= w;
+                  b *= w;
+                  int n = clipQuad(
+                        this.x + nx * a, this.y + ny * a, ox + nx * a, oy + ny * a,
+                        ox + nx * b, oy + ny * b, this.x + nx * b, this.y + ny * b,
+                        rx0, ry0, rx0 + ts, ry0 + ts);
+                  if (n < 3) continue;
+                  if (band == 1) Draw.color(GLASS, GLASS.a * alpha);
+                  else Draw.color(RAIL, alpha);
+                  for (int i = 1; i < n - 1; i++) {
+                     Fill.quad(poly[0], poly[1], poly[i * 2], poly[i * 2 + 1],
+                           poly[i * 2 + 2], poly[i * 2 + 3], poly[i * 2 + 2], poly[i * 2 + 3]);
+                  }
+               }
+            }
+         }
+         Draw.color();
       }
 
       @Override
@@ -215,24 +309,7 @@ public class QuartzBridge extends ItemBridge {
          float ang = Angles.angle(this.x, this.y, ox, oy);
          float dist = Mathf.dst(this.x, this.y, ox, oy);
          float cx = Mathf.cosDeg(ang), cy = Mathf.sinDeg(ang);
-         Lines.stroke(QuartzBridge.this.bridgeWidth);
-
-         // the strip runs centre to centre (in under the rings); it is cut into pieces: over open ground it is drawn
-         // above the units, where it passes a block it goes under that block
-         int steps = Math.max(1, (int)Math.ceil(dist));
-         float segStart = 0.0F;
-         boolean segLow = this.hidden(this.x + cx * 0.5F, this.y + cy * 0.5F, other);
-         for (int i = 1; i <= steps; i++) {
-            float d = Math.min(dist, i * dist / steps);
-            boolean low = i == steps ? segLow : this.hidden(this.x + cx * (d + 0.5F * dist / steps), this.y + cy * (d + 0.5F * dist / steps), other);
-            if (low != segLow || i == steps) {
-               Draw.z(segLow ? LOW : HIGH);
-               Draw.color(Color.white, Renderer.bridgeOpacity);
-               Lines.line(QuartzBridge.this.bridgeRegion, this.x + cx * segStart, this.y + cy * segStart, this.x + cx * d, this.y + cy * d, false);
-               segStart = d;
-               segLow = low;
-            }
-         }
+         this.drawStrip(other, ox, oy, cx, cy);
 
          // running arrows along the bridge, between the two blocks
          float len = dist - Vars.tilesize;

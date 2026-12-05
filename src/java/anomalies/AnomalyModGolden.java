@@ -128,6 +128,14 @@ public class AnomalyModGolden extends AnomalyModTurret {
          }
 
          for(int var0 = 0; var0 < var2.weapons.size; ++var0) {
+            // the turret cell gets the mod's tint (dims and pulses when damaged), see GoldenWeapon
+            try {
+               if (!(var2.weapons.get(var0) instanceof GoldenWeapon)) {
+                  var2.weapons.set(var0, GoldenWeapon.of((Weapon)var2.weapons.get(var0)));
+               }
+            } catch (Throwable var11) {
+               report(var11);
+            }
             Weapon var6 = (Weapon)var2.weapons.get(var0);
             var6.rotateSpeed = var5 ? 0.0F : 3.0F;
             var6.bullet = var3;

@@ -11,6 +11,7 @@
   "hovering": true,
   "allowLegStep": true,
   "groundLayer": 75,
+  "drawCell": false,
   "lockLegBase": true,
   "legCount": 6,
   "legGroupSize": 3,

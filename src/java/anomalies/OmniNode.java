@@ -4,8 +4,10 @@ import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
+import arc.math.Angles;
 import arc.math.Interp;
 import arc.util.Time;
+import arc.util.Tmp;
 import arc.math.Mathf;
 import arc.math.geom.Geometry;
 import arc.math.geom.Point2;
@@ -183,11 +185,12 @@ public class OmniNode extends BeamNode {
 
          if (Mathf.zero(Renderer.laserOpacity) || this.team == Team.derelict) return;
 
+         // the beam sprites are already coloured (yellow edge, white core): full power shows them as drawn,
+         // a power shortage darkens them toward orange
          Draw.z(Layer.power);
-         Draw.color(OmniNode.this.laserColor1, OmniNode.this.laserColor2,
-               (1f - this.power.graph.getSatisfaction()) * 0.86f + Mathf.absin(3f, 0.1f));
+         Draw.color(Tmp.c1.set(Color.white).lerp(OmniNode.this.laserColor2,
+               Mathf.clamp((1f - this.power.graph.getSatisfaction()) * 0.86f + Mathf.absin(3f, 0.05f))));
          Draw.alpha(Renderer.laserOpacity);
-         float w = OmniNode.this.laserWidth + Mathf.absin(OmniNode.this.pulseScl, OmniNode.this.pulseMag);
 
          for (int i = 0; i < 8; i++) {
             Building other = this.links[i];
@@ -199,12 +202,25 @@ public class OmniNode extends BeamNode {
             if (dst <= 1) continue; // neighbours touch, no beam needed
 
             Point2 dir = Geometry.d8[i];
-            float off = Vars.tilesize / 2f;
-            Drawf.laser(OmniNode.this.laser, OmniNode.this.laserEnd,
-                  this.x + off * dir.x, this.y + off * dir.y,
-                  dest.worldx() - off * dir.x, dest.worldy() - off * dir.y, w);
+            // from the middle of this node; to the middle of another omni node, or to the edge of any other block
+            float off = other.block instanceof OmniNode ? 0f : Vars.tilesize / 2f;
+            this.drawBeam(this.x, this.y, dest.worldx() - off * dir.x, dest.worldy() - off * dir.y);
          }
          Draw.reset();
+      }
+
+      /**
+       * The beam at the sprites' own pixel size: the strip (omni-node-beam, its height is across the beam) stretched
+       * between the ends, and a round end piece (omni-node-beam-end, its narrow side up) on each end, facing the beam.
+       */
+      private void drawBeam(float x1, float y1, float x2, float y2) {
+         OmniNode b = OmniNode.this;
+         float angle = Angles.angle(x1, y1, x2, y2);
+         float len = Mathf.dst(x1, y1, x2, y2);
+         Draw.rect(b.laser, (x1 + x2) / 2f, (y1 + y2) / 2f, len, b.laser.height * Draw.scl, angle);
+         float ew = b.laserEnd.width * Draw.scl, eh = b.laserEnd.height * Draw.scl;
+         Draw.rect(b.laserEnd, x1, y1, ew, eh, angle - 90f);
+         Draw.rect(b.laserEnd, x2, y2, ew, eh, angle + 90f);
       }
 
       /** Only one side of a pair of nodes draws the shared beam. */
