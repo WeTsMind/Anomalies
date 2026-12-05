@@ -86,16 +86,15 @@ public class MountPart extends Block {
          this.damage(amount);
       }
 
+      // mend projectors heal the turret through MountedTurret.updateProjectors (once per pulse, by the turret's own
+      // health), not through these parts: here a pulse would count once per empty cell and by the part's health
       @Override
       public boolean damaged() {
-         MountedTurret m = this.mount();
-         return m != null && m.health < m.maxHealth();
+         return false;
       }
 
       @Override
       public void heal(float amount) {
-         MountedTurret m = this.mount();
-         if (m != null) m.heal(amount);
       }
 
       @Override

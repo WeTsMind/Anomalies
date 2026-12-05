@@ -2,6 +2,7 @@ package anomalies;
 
 import arc.Core;
 import arc.graphics.g2d.TextureRegion;
+import arc.struct.Seq;
 import arc.scene.ui.layout.Table;
 import mindustry.world.modules.ItemModule;
 import arc.util.Time;
@@ -45,6 +46,33 @@ public class MultiPart extends Block {
       this.inEditor = false;
       this.squareSprite = false;
       this.buildType = () -> new PartBuild();
+   }
+
+   /** the block these parts belong to: a part conducts power only when its block has power */
+   public Block owner;
+
+   public MultiPart owner(Block b) {
+      this.owner = b;
+      return this;
+   }
+
+   @Override
+   public void init() {
+      // the part block is made in the owner's constructor, so it is initialised after the owner: the owner's power
+      // flags are final here. With power the part joins the owner's power graph, conducts it to its neighbours and can
+      // be linked by power nodes and hit by beam nodes. (Not consumesPower/outputsPower: the graph would count the part
+      // itself as a consumer or producer.)
+      if (this.owner != null) {
+         this.hasPower = this.owner.hasPower;
+         this.connectedPower = this.owner.connectedPower;
+         this.conductivePower = this.owner.conductivePower;
+      }
+      super.init();
+   }
+
+   /** a block that only takes power: two of them side by side do not share it (vanilla rule) */
+   static boolean pureConsumer(Block b) {
+      return b.consumesPower && !b.outputsPower && !b.conductivePower;
    }
 
    /** the tiles at `offsets` from `tile` must be free for the parts */
@@ -92,6 +120,32 @@ public class MultiPart extends Block {
          // one shared stock: what comes in through a part is the host's, and its products flow out of the parts
          if (h.items != null) this.items = h.items;
          if (h.liquids != null) this.liquids = h.liquids;
+         // the part was placed before it knew its host: join the host's power graph now
+         if (this.power != null) this.updatePowerGraph();
+      }
+
+      // power: the part is a piece of its host, so it is in the host's graph and passes power on like the host would
+
+      @Override
+      public Seq<Building> getPowerConnections(Seq<Building> out) {
+         Building h = this.host();
+         if (this.power == null || h == null || h.power == null) {
+            out.clear();
+            return out;
+         }
+         super.getPowerConnections(out);
+         if (!out.contains(h, true) && h.team == this.team) out.add(h);
+         return out;
+      }
+
+      @Override
+      public boolean conductsTo(Building other) {
+         Building h = this.host();
+         if (h == null || h.power == null) return false;
+         if (other == h || other instanceof PartBuild && ((PartBuild)other).link == this.link) return true;
+         // like the host: a pure consumer does not share power with a pure consumer next to it
+         if (pureConsumer(h.block) && pureConsumer(other.block)) return false;
+         return super.conductsTo(other);
       }
 
       Building host() {
@@ -116,6 +170,8 @@ public class MultiPart extends Block {
             return;
          }
          this.orphan = 0.0F;
+         // after loading a save the graphs are built before the part finds its host: rejoin
+         if (this.power != null && h.power != null && this.power.graph != h.power.graph) this.updatePowerGraph();
          if (h.block instanceof GenericCrafter) {
             GenericCrafter gc = (GenericCrafter)h.block;
             if (gc.outputLiquids != null) for (LiquidStack s : gc.outputLiquids) this.dumpLiquid(s.liquid, 2.0F);

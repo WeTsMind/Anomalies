@@ -148,6 +148,10 @@ public class MountedTurret {
       // still being built: builders move it on (TurretMounts), it does nothing itself
       if (this.build < 1.0F) return;
 
+      this.updateProjectors();
+      // overdrive speeds up turning, reloading, the wings and the barrels' heat, like Building.delta() for a block
+      float d = Time.delta * this.timeScale;
+
       if ((this.absorbTimer += Time.delta) >= 6.0F) {
          this.absorbTimer = 0.0F;
          this.absorb();
@@ -162,7 +166,10 @@ public class MountedTurret {
          pilot.rotation(this.rotation);
          pilot.health(this.health);
          float aim = Angles.angle(this.x, this.y, pilot.aimX(), pilot.aimY());
-         this.rotation = Angles.moveToward(this.rotation, aim, this.type.rotateSpeed * Time.delta);
+         // without ammo it does not turn at all
+         if (this.totalAmmo > 0) {
+            this.rotation = Angles.moveToward(this.rotation, aim, this.type.rotateSpeed * d);
+         }
          shooting = pilot.isShooting() && this.totalAmmo > 0 && Angles.within(this.rotation, aim, 12.0F);
       } else {
          // target
@@ -177,20 +184,20 @@ public class MountedTurret {
          }
       }
 
-      if (this.target != null) {
+      if (this.target != null && this.totalAmmo > 0) {
          float aim = Angles.angle(this.x, this.y, this.target.getX(), this.target.getY());
-         this.rotation = Angles.moveToward(this.rotation, aim, this.type.rotateSpeed * Time.delta);
+         this.rotation = Angles.moveToward(this.rotation, aim, this.type.rotateSpeed * d);
          shooting = this.totalAmmo > 0 && Angles.within(this.rotation, aim, 12.0F);
       }
 
       // the wings open when it wants to fire, and it fires only once they are fully open
-      this.wing = Mathf.approachDelta(this.wing, shooting ? 1.0F : 0.0F, 0.06F);
+      this.wing = Mathf.approach(this.wing, shooting ? 1.0F : 0.0F, 0.06F * d);
       shooting = shooting && this.wing >= 0.999F;
-      for (int i = 0; i < 3; i++) this.recoil[i] = Mathf.approachDelta(this.recoil[i], 0.0F, 0.07F);
+      for (int i = 0; i < 3; i++) this.recoil[i] = Mathf.approach(this.recoil[i], 0.0F, 0.07F * d);
 
       if (shooting) {
          this.fireTime += Time.delta;
-         this.reloadCounter += Time.delta;
+         this.reloadCounter += d;
          if (this.reloadCounter >= this.type.reload) {
             this.reloadCounter %= this.type.reload;
             this.shoot();
@@ -198,7 +205,7 @@ public class MountedTurret {
       } else {
          // a pause lets the barrels cool down
          this.fireTime = Math.max(0.0F, this.fireTime - Time.delta * 3.0F);
-         this.reloadCounter = Math.min(this.reloadCounter + Time.delta, this.type.reload);
+         this.reloadCounter = Math.min(this.reloadCounter + d, this.type.reload);
       }
       this.heat = Mathf.approachDelta(this.heat, this.fireTime >= this.type.heatDelay ? 1.0F : 0.0F,
             this.fireTime >= this.type.heatDelay ? 1.0F / 180.0F : 1.0F / 240.0F);
@@ -422,6 +429,52 @@ public class MountedTurret {
 
    public void heal(float amount) {
       this.health = Math.min(this.health + amount, this.maxHealth());
+   }
+
+   /** mend and overdrive projectors of the team near the turret (found again every second) */
+   final Seq<Building> projectors = new Seq<>();
+   /** each mend projector's charge seen last tick: it drops to 0 on the tick the projector sends its heal pulse */
+   final arc.struct.IntFloatMap mendCharge = new arc.struct.IntFloatMap();
+   float projectorTimer = 60.0F;
+   /** speed multiplier from overdrive projectors, 1 without them */
+   public float timeScale = 1.0F;
+
+   /**
+    * The turret is not a block, so projectors do not see it on their own: here it takes their effect itself.
+    * A mend projector heals it on each pulse by the projector's percent of the turret's health (as it heals blocks),
+    * an overdrive projector speeds it up by its boost while it covers the turret.
+    */
+   void updateProjectors() {
+      if ((this.projectorTimer += Time.delta) >= 60.0F) {
+         this.projectorTimer = 0.0F;
+         this.projectors.clear();
+         Vars.indexer.eachBlock(this.team, this.x, this.y, 40.0F * Vars.tilesize,
+               b -> b instanceof mindustry.world.blocks.defense.MendProjector.MendBuild
+                     || b instanceof mindustry.world.blocks.defense.OverdriveProjector.OverdriveBuild,
+               this.projectors::add);
+      }
+
+      float half = this.type.size * Vars.tilesize / 2.0F;
+      float boost = 1.0F;
+      for (Building b : this.projectors) {
+         if (!b.isValid() || b.team != this.team) continue;
+         if (b instanceof mindustry.world.blocks.defense.MendProjector.MendBuild) {
+            mindustry.world.blocks.defense.MendProjector.MendBuild mb = (mindustry.world.blocks.defense.MendProjector.MendBuild)b;
+            mindustry.world.blocks.defense.MendProjector mp = (mindustry.world.blocks.defense.MendProjector)b.block;
+            float last = this.mendCharge.get(b.id, mb.charge);
+            this.mendCharge.put(b.id, mb.charge);
+            if (mb.charge < last && mb.efficiency > 0.0F && this.health < this.maxHealth() && b.within(this.x, this.y, mb.range() + half)) {
+               this.heal(this.maxHealth() * (mp.healPercent + mb.phaseHeat * mp.phaseBoost) / 100.0F * mb.efficiency);
+               Fx.healBlockFull.at(this.x, this.y, this.type.size, mp.baseColor, this.type);
+            }
+         } else {
+            mindustry.world.blocks.defense.OverdriveProjector.OverdriveBuild ob = (mindustry.world.blocks.defense.OverdriveProjector.OverdriveBuild)b;
+            if (ob.efficiency > 0.0F && b.within(this.x, this.y, ob.range() + half)) {
+               boost = Math.max(boost, ob.realBoost());
+            }
+         }
+      }
+      this.timeScale = boost;
    }
 
    /** shot down */

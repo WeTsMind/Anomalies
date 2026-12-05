@@ -54,7 +54,7 @@ public class CryoMold extends GenericCrafter {
       this.updateEffect = AnomalyMod.moldSteam;
       this.updateEffectChance = 0.12F;
       this.buildType = () -> new CryoMoldBuild();
-      this.part = new MultiPart(name + "-part");
+      this.part = new MultiPart(name + "-part").owner(this);
    }
 
    @Override

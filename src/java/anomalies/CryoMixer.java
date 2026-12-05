@@ -85,7 +85,7 @@ public class CryoMixer extends GenericCrafter {
       this.consumeLiquid(Liquids.water, 3.0F / 60.0F);
       this.consumePower(40.0F / 60.0F);
       this.buildType = () -> new CryoMixerBuild();
-      this.part = new MultiPart(name + "-part");
+      this.part = new MultiPart(name + "-part").owner(this);
    }
 
    @Override

@@ -58,7 +58,7 @@ public class MinigunTurret extends ItemTurret {
    public MinigunTurret(String name) {
       super(name);
       this.requirements(Category.turret, BuildVisibility.shown,
-            ItemStack.with(Items.tungsten, 120, AnomalyMod.gold, 50, Items.silicon, 20, Items.lead, 30));
+            ItemStack.with(Items.tungsten, 270, AnomalyMod.gold, 200, Items.silicon, 170, Items.lead, 180));
       this.size = 3;
       this.health = (int)this.mountHealth;
       this.range = 20 * Vars.tilesize;

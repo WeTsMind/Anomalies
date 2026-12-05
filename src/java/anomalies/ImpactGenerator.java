@@ -51,7 +51,7 @@ public class ImpactGenerator extends PowerGenerator {
       this.drawArrow = false;
       this.powerProduction = 40.0F / 60.0F;
       this.buildType = () -> new ImpactGeneratorBuild();
-      this.part = new MultiPart(name + "-part");
+      this.part = new MultiPart(name + "-part").owner(this);
    }
 
    @Override
