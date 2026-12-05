@@ -44,9 +44,9 @@ public class MinigunTurret extends ItemTurret {
    public static final float[] GUN_X = {-3.75F, 0.0F, 3.75F};
    public static final float GUN_Y = 15.0F;
    /** wing hinge points (sprite pixels, canvas 128) and their outward swing */
-   // hinged on the inner edge, about a half of the way back (wings span y 57..103): the front ends open outwards only
+   // hinged on the inner edge, about a half of the way back (wings span y 61..108): the front ends open outwards only
    // a little, the back ends go under the body, so the wing stays on the turret
-   public static final float[][] WING_PIVOT = {{43.0F, 84.0F}, {85.0F, 84.0F}};
+   public static final float[][] WING_PIVOT = {{43.0F, 88.0F}, {85.0F, 88.0F}};
    public static final float WING_ANGLE = 25.0F;
 
    public float mountHealth = 1600.0F;
@@ -71,6 +71,9 @@ public class MinigunTurret extends ItemTurret {
       this.targetAir = true;
       this.targetGround = true;
       this.buildType = MinigunBuild::new;
+      // can be turned with R while placing: the direction it faces once built
+      this.rotate = true;
+      this.drawArrow = false;
 
       float speed = 8.0F;
       float life = this.range / speed + 2.0F;
@@ -176,8 +179,19 @@ public class MinigunTurret extends ItemTurret {
 
 
    @Override
+   public String getDisplayName(mindustry.world.Tile tile) {
+      return this.localizedName;
+   }
+
+   @Override
+   public TextureRegion getDisplayIcon(mindustry.world.Tile tile) {
+      return this.uiIcon;
+   }
+
+   @Override
    public void drawPlanRegion(BuildPlan plan, arc.util.Eachable<BuildPlan> list) {
-      Draw.rect(this.region, plan.drawx(), plan.drawy());
+      // the sprite faces up (rotation 1)
+      Draw.rect(this.region, plan.drawx(), plan.drawy(), plan.rotation * 90.0F - 90.0F);
    }
 
    /**
@@ -215,7 +229,7 @@ public class MinigunTurret extends ItemTurret {
          Shaders.blockbuild.alpha = 1.0F;
          Shaders.blockbuild.progress = p;
          Draw.shader(Shaders.blockbuild);
-         Draw.rect(icon, m.x, m.y);
+         Draw.rect(icon, m.x, m.y, m.rotation - 90.0F);
          Draw.flush();
          Draw.shader();
          Draw.color();
@@ -315,13 +329,15 @@ public class MinigunTurret extends ItemTurret {
          if (this.mount != null || this.tile == null || this.tile.build != this) return;
          int cx = this.tile.x, cy = this.tile.y;
          mindustry.game.Team t = this.team;
+         // the block's placement rotation (the turret's own float `rotation` hides it)
+         int rot = ((mindustry.gen.Building)this).rotation;
 
          mindustry.world.Tile tl = this.tile;
          Core.app.post(() -> {
             if (tl.build == this) {
                tl.setAir();
                MountedTurret m = TurretMounts.spawn(MinigunTurret.this, t, cx, cy, 1.0F);
-               m.rotation = 90.0F;
+               m.rotation = rot * 90.0F;
             }
          });
          // stop updating until the post runs
@@ -331,6 +347,18 @@ public class MinigunTurret extends ItemTurret {
       @Override
       public void draw() {
          Draw.rect(MinigunTurret.this.region, this.x, this.y);
+      }
+
+      // the seat's tile is the turret's centre, where a block under the turret may stand: the name and icon must not
+      // be looked up through the tile (that gave the panel the name of the block under it)
+      @Override
+      public String getDisplayName() {
+         return MinigunTurret.this.localizedName;
+      }
+
+      @Override
+      public TextureRegion getDisplayIcon() {
+         return MinigunTurret.this.uiIcon;
       }
 
       /** a mounted turret's panel: the turret, and under it the panel of the hovered block the turret stands on */

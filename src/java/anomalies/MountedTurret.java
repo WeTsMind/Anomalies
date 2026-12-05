@@ -74,8 +74,8 @@ public class MountedTurret {
             * Vars.state.rules.buildSpeed(this.team)
             / Math.max(this.type.buildTime * Vars.state.rules.buildCostMultiplier, 1.0F);
       boolean free = Vars.state.rules.infiniteResources || this.team.rules().infiniteResources;
-      // sandbox: built at once, like every other block there
-      if (Vars.state.rules.instantBuild && free) step = 1.0F;
+      // sandbox (free resources): built at once
+      if (free) step = 1.0F;
       float next = Math.min(1.0F, this.build + step);
 
       if (!free) {
@@ -183,7 +183,9 @@ public class MountedTurret {
          shooting = this.totalAmmo > 0 && Angles.within(this.rotation, aim, 12.0F);
       }
 
+      // the wings open when it wants to fire, and it fires only once they are fully open
       this.wing = Mathf.approachDelta(this.wing, shooting ? 1.0F : 0.0F, 0.06F);
+      shooting = shooting && this.wing >= 0.999F;
       for (int i = 0; i < 3; i++) this.recoil[i] = Mathf.approachDelta(this.recoil[i], 0.0F, 0.07F);
 
       if (shooting) {
@@ -331,19 +333,7 @@ public class MountedTurret {
          if (b != null && !sources.contains(b, true)) sources.add(b);
       }
       for (Building b : sources) this.pullFrom(b, true, true);
-
-      // everything around the footprint
-      sources.clear();
-      for (int dx = -2; dx <= 2; dx++) {
-         for (int dy = -2; dy <= 2; dy++) {
-            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue; // the footprint itself
-            if (Math.abs(dx) == 2 && Math.abs(dy) == 2) continue; // corners do not touch it
-            Building b = real(Vars.world.build(this.tx + dx, this.ty + dy));
-            if (b == null || b.team != this.team || sources.contains(b, true) || this.isMine(b)) continue;
-            sources.add(b);
-         }
-      }
-      for (Building b : sources) this.pullFrom(b, true, false);
+      // nothing is fed into the turret from outside: it only takes from the blocks it stands on
    }
 
    static final Seq<Building> sources = new Seq<>();

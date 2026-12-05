@@ -184,13 +184,28 @@ public class QuartzBridge extends ItemBridge {
          Draw.mixcol();
       }
 
+      /** layer of the bridge over open ground: above ground units (wall climbers are drawn higher still) */
+      static final float HIGH = Layer.power;
+      /** layer where the bridge passes a block: just under the block sprites, so the block hides it */
+      static final float LOW = Layer.block - 0.1F;
+
+      /** is the bridge hidden at this world point: a block stands there (not one of the two bridge ends) or a turret */
+      boolean hidden(float px, float py, Tile end) {
+         Tile t = Vars.world.tileWorld(px, py);
+         if (t == null) return false;
+         if (TurretMounts.covering(t.x, t.y) != null) return true;
+         if (t == this.tile || t == end) return false;
+         return t.build != null;
+      }
+
       @Override
       public void draw() {
          Draw.rect(QuartzBridge.this.baseRegion, this.x, this.y);
-         // the ring (layer 2) lies over the bridge strip, on both ends (every bridge draws its own ring)
-         Draw.z(Layer.power + 0.1F);
+         // the ring (layer 2) lies over the bridge strip, on both ends (every bridge draws its own ring);
+         // under a turret standing on the bridge it goes down with the strip
+         Draw.z(this.hidden(this.x, this.y, null) ? LOW + 0.05F : HIGH + 0.1F);
          Draw.rect(QuartzBridge.this.topRegion, this.x, this.y);
-         Draw.z(Layer.power);
+         Draw.z(Layer.block);
          Tile other = Vars.world.tile(this.link);
          if (!QuartzBridge.this.linkValid(this.tile, other) || Mathf.zero(Renderer.bridgeOpacity)) {
             Draw.reset();
@@ -198,21 +213,39 @@ public class QuartzBridge extends ItemBridge {
          }
          float ox = other.drawx(), oy = other.drawy();
          float ang = Angles.angle(this.x, this.y, ox, oy);
-         Draw.alpha(Renderer.bridgeOpacity);
+         float dist = Mathf.dst(this.x, this.y, ox, oy);
+         float cx = Mathf.cosDeg(ang), cy = Mathf.sinDeg(ang);
          Lines.stroke(QuartzBridge.this.bridgeWidth);
-         // the strip runs centre to centre and goes in under the rings
-         Lines.line(QuartzBridge.this.bridgeRegion, this.x, this.y, ox, oy, false);
+
+         // the strip runs centre to centre (in under the rings); it is cut into pieces: over open ground it is drawn
+         // above the units, where it passes a block it goes under that block
+         int steps = Math.max(1, (int)Math.ceil(dist));
+         float segStart = 0.0F;
+         boolean segLow = this.hidden(this.x + cx * 0.5F, this.y + cy * 0.5F, other);
+         for (int i = 1; i <= steps; i++) {
+            float d = Math.min(dist, i * dist / steps);
+            boolean low = i == steps ? segLow : this.hidden(this.x + cx * (d + 0.5F * dist / steps), this.y + cy * (d + 0.5F * dist / steps), other);
+            if (low != segLow || i == steps) {
+               Draw.z(segLow ? LOW : HIGH);
+               Draw.color(Color.white, Renderer.bridgeOpacity);
+               Lines.line(QuartzBridge.this.bridgeRegion, this.x + cx * segStart, this.y + cy * segStart, this.x + cx * d, this.y + cy * d, false);
+               segStart = d;
+               segLow = low;
+            }
+         }
 
          // running arrows along the bridge, between the two blocks
-         float len = Mathf.dst(this.x, this.y, ox, oy) - Vars.tilesize;
+         float len = dist - Vars.tilesize;
          int arrows = (int)(len / QuartzBridge.this.arrowSpacing);
-         float cx = Mathf.cosDeg(ang), cy = Mathf.sinDeg(ang);
          float start = (len - (arrows - 1) * QuartzBridge.this.arrowSpacing) / 2.0F + Vars.tilesize / 2.0F;
          for (int a = 0; a < arrows; a++) {
-            Draw.color(Color.white, Mathf.absin(a - this.time / QuartzBridge.this.arrowTimeScl, QuartzBridge.this.arrowPeriod, 1.0F) * this.warmup * Renderer.bridgeOpacity);
             float d = start + a * QuartzBridge.this.arrowSpacing;
-            Draw.rect(QuartzBridge.this.arrowRegion, this.x + cx * d, this.y + cy * d, ang - 90.0F);
+            float ax = this.x + cx * d, ay = this.y + cy * d;
+            Draw.z((this.hidden(ax, ay, other) ? LOW : HIGH) + 0.01F);
+            Draw.color(Color.white, Mathf.absin(a - this.time / QuartzBridge.this.arrowTimeScl, QuartzBridge.this.arrowPeriod, 1.0F) * this.warmup * Renderer.bridgeOpacity);
+            Draw.rect(QuartzBridge.this.arrowRegion, ax, ay, ang - 90.0F);
          }
+         Draw.z(Layer.block);
          Draw.reset();
       }
 

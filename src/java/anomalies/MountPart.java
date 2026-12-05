@@ -109,32 +109,15 @@ public class MountPart extends Block {
          return false;
       }
 
+      // the turret takes nothing in from outside (conveyors, units): it only draws ammo from the blocks under it
       @Override
       public boolean acceptItem(Building source, Item item) {
-         MountedTurret m = this.mount();
-         return m != null && m.acceptAmmo(item);
-      }
-
-      @Override
-      public void handleItem(Building source, Item item) {
-         MountedTurret m = this.mount();
-         if (m != null) m.addAmmo(item);
+         return false;
       }
 
       @Override
       public int acceptStack(Item item, int amount, mindustry.gen.Teamc source) {
-         MountedTurret m = this.mount();
-         if (m == null) return 0;
-         mindustry.entities.bullet.BulletType b = m.type.ammoTypes.get(item);
-         if (b == null) return 0;
-         return Math.min((int)((m.type.maxAmmo - m.totalAmmo) / b.ammoMultiplier), amount);
-      }
-
-      @Override
-      public void handleStack(Item item, int amount, mindustry.gen.Teamc source) {
-         MountedTurret m = this.mount();
-         if (m == null) return;
-         for (int i = 0; i < amount; i++) m.addAmmo(item);
+         return 0;
       }
 
       // hovering a part shows the turret

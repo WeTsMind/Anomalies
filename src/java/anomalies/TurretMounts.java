@@ -321,6 +321,8 @@ public final class TurretMounts {
                continue;
             }
             site = spawn(type, u.team, job.x, job.y, 0.0F);
+            // faces the way it was turned with R while placing
+            site.rotation = job.rotation * 90.0F;
          }
          boolean done = site.construct(u);
          job.progress = site.build;
