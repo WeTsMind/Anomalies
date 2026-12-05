@@ -42,7 +42,8 @@ public class MinigunTurret extends ItemTurret {
 
    /** barrel muzzles, world units from the centre: x to the right, y forward (sprite pixels / 4) */
    public static final float[] GUN_X = {-3.75F, 0.0F, 3.75F};
-   public static final float GUN_Y = 15.0F;
+   /** per barrel: the side barrels (gun1, gun3) end 3 sprite pixels behind the middle one (gun2) */
+   public static final float[] GUN_Y = {14.25F, 15.0F, 14.25F};
    /** wing hinge points (sprite pixels, canvas 128) and their outward swing */
    // hinged on the inner edge, about a half of the way back (wings span y 61..108): the front ends open outwards only
    // a little, the back ends go under the body, so the wing stays on the turret
@@ -130,23 +131,8 @@ public class MinigunTurret extends ItemTurret {
       glass.shootEffect = Fx.shootBig;
       glass.smokeEffect = Fx.shootBigSmoke;
 
-      // blast compound: 25 damage explosion, 4 tiles across the radius, throws units away
-      BasicBulletType blast = new BasicBulletType(speed, 65.0F) {
-         @Override
-         public void hit(Bullet b, float x, float y) {
-            super.hit(b, x, y);
-            float r = this.splashDamageRadius;
-            Units.nearbyEnemies(b.team, x, y, r, u -> {
-               float dst = u.dst(x, y);
-               if (dst > r) return;
-               Vec2 push = Tmp.v3.set(u.x - x, u.y - y);
-               if (push.isZero()) push.set(1.0F, 0.0F).rotate(Mathf.random(360.0F));
-               // the same throw speed for light and heavy units, a bit weaker at the edge of the blast
-               push.setLength(u.mass() * 3.0F * (1.0F - dst / r * 0.5F));
-               u.impulse(push);
-            });
-         }
-      };
+      // blast compound: 25 damage explosion, 4 tiles across the radius; it does not push units
+      BasicBulletType blast = new BasicBulletType(speed, 65.0F);
       blast.width = 10.0F;
       blast.height = 14.0F;
       blast.lifetime = life;

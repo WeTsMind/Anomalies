@@ -254,7 +254,7 @@ public class MountedTurret {
          return;
       }
       int i = this.barrel;
-      Tmp.v1.trns(this.rotation - 90.0F, MinigunTurret.GUN_X[i], MinigunTurret.GUN_Y);
+      Tmp.v1.trns(this.rotation - 90.0F, MinigunTurret.GUN_X[i], MinigunTurret.GUN_Y[i]);
       float bx = this.x + Tmp.v1.x, by = this.y + Tmp.v1.y;
       bullet.create(null, this.team, bx, by, this.rotation + Mathf.range(this.type.inaccuracy));
       bullet.shootEffect.at(bx, by, this.rotation);

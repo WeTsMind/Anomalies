@@ -202,9 +202,10 @@ public class OmniNode extends BeamNode {
             if (dst <= 1) continue; // neighbours touch, no beam needed
 
             Point2 dir = Geometry.d8[i];
-            // from the middle of this node; to the middle of another omni node, or to the edge of any other block
-            float off = other.block instanceof OmniNode ? 0f : Vars.tilesize / 2f;
-            this.drawBeam(this.x, this.y, dest.worldx() - off * dir.x, dest.worldy() - off * dir.y);
+            // from the edge of this node's tile to the edge of the target's tile
+            float off = Vars.tilesize / 2f;
+            this.drawBeam(this.x + off * dir.x, this.y + off * dir.y,
+                  dest.worldx() - off * dir.x, dest.worldy() - off * dir.y);
          }
          Draw.reset();
       }
@@ -212,15 +213,23 @@ public class OmniNode extends BeamNode {
       /**
        * The beam at the sprites' own pixel size: the strip (omni-node-beam, its height is across the beam) stretched
        * between the ends, and a round end piece (omni-node-beam-end, its narrow side up) on each end, facing the beam.
+       * The given points are the tile edges: each end piece sits just outside them, its round back on the edge, so the
+       * blocks themselves stay uncovered.
        */
       private void drawBeam(float x1, float y1, float x2, float y2) {
          OmniNode b = OmniNode.this;
          float angle = Angles.angle(x1, y1, x2, y2);
          float len = Mathf.dst(x1, y1, x2, y2);
-         Draw.rect(b.laser, (x1 + x2) / 2f, (y1 + y2) / 2f, len, b.laser.height * Draw.scl, angle);
          float ew = b.laserEnd.width * Draw.scl, eh = b.laserEnd.height * Draw.scl;
-         Draw.rect(b.laserEnd, x1, y1, ew, eh, angle - 90f);
-         Draw.rect(b.laserEnd, x2, y2, ew, eh, angle + 90f);
+         // half an end piece in from each edge; in a short gap the two pieces meet in the middle
+         float in = Math.min(eh / 2f, len / 2f);
+         float dx = Angles.trnsx(angle, in), dy = Angles.trnsy(angle, in);
+         float sx = x1 + dx, sy = y1 + dy, ex = x2 - dx, ey = y2 - dy;
+         if (len > in * 2f + 0.01f) {
+            Draw.rect(b.laser, (sx + ex) / 2f, (sy + ey) / 2f, len - in * 2f, b.laser.height * Draw.scl, angle);
+         }
+         Draw.rect(b.laserEnd, sx, sy, ew, eh, angle - 90f);
+         Draw.rect(b.laserEnd, ex, ey, ew, eh, angle + 90f);
       }
 
       /** Only one side of a pair of nodes draws the shared beam. */
