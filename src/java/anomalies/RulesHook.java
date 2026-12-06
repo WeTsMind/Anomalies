@@ -24,7 +24,7 @@ public class RulesHook {
 
    public static void init() {
       AnomalyDefaults.init();
-      AvoidAI.init();
+      AnomalyPaths.init();
 
       try {
          Events.on(EventType.ClientLoadEvent.class, (var0) -> install());
@@ -169,7 +169,7 @@ public class RulesHook {
       toggle(var0, "anomalies.worlddestroy", "World destruction", AnomalySettings::destroyWorld, () -> AnomalySettings.setDestroyWorld(!AnomalySettings.destroyWorld()));
       toggle(var0, "anomalies.alpha", "Alpha anomalies (2-3x)", AlphaSettings::enabled, () -> AlphaSettings.set(!AlphaSettings.enabled()));
       toggle(var0, "anomalies.timekill", "Time anomaly destroys units", TimeRule::kills, () -> TimeRule.set(!TimeRule.kills()));
-      toggle(var0, "anomalies.avoid", "Units avoid anomalies", AvoidAI::enabled, () -> AvoidAI.set(!AvoidAI.enabled()));
+      toggle(var0, "anomalies.avoid", "Units avoid anomalies", AnomalyPaths::enabled, () -> AnomalyPaths.set(!AnomalyPaths.enabled()));
       var0.add(tr("anomalies.chance", "Spawn chance per roll, %")).colspan(3).row();
 
       for(AnomalyType var4 : AnomalyType.all) {

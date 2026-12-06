@@ -202,34 +202,43 @@ public class OmniNode extends BeamNode {
             if (dst <= 1) continue; // neighbours touch, no beam needed
 
             Point2 dir = Geometry.d8[i];
-            // from the edge of this node's tile to the edge of the target's tile
-            float off = Vars.tilesize / 2f;
-            this.drawBeam(this.x + off * dir.x, this.y + off * dir.y,
-                  dest.worldx() - off * dir.x, dest.worldy() - off * dir.y);
+            // straight out of this node's yellow rim; into the rim of another omni node, or to the edge of any
+            // other block (with a round end piece there)
+            float rim = rimOffset(dir), edge = Vars.tilesize / 2f;
+            boolean toNode = other.block instanceof OmniNode;
+            float end = toNode ? rim : edge;
+            this.drawBeam(this.x + rim * dir.x, this.y + rim * dir.y,
+                  dest.worldx() - end * dir.x, dest.worldy() - end * dir.y, !toNode);
          }
          Draw.reset();
       }
 
       /**
-       * The beam at the sprites' own pixel size: the strip (omni-node-beam, its height is across the beam) stretched
-       * between the ends, and a round end piece (omni-node-beam-end, its narrow side up) on each end, facing the beam.
-       * The given points are the tile edges: each end piece sits just outside them, its round back on the edge, so the
-       * blocks themselves stay uncovered.
+       * How far (world units, per axis) the middle of the body's yellow rim is from the node's centre in that
+       * direction (omni-node-body.png, 42 px: the rim band is 12..16 px out to the sides, 10..13 px per axis on the
+       * diagonals).
        */
-      private void drawBeam(float x1, float y1, float x2, float y2) {
+      private float rimOffset(Point2 dir) {
+         return dir.x != 0 && dir.y != 0 ? 2.9f : 3.5f;
+      }
+
+      /**
+       * The beam at the sprites' own pixel size: the strip (omni-node-beam, its height is across the beam) stretched
+       * from (x1, y1), the rim it comes out of, to (x2, y2). With endCap the far end is a block's tile edge: a round end
+       * piece (omni-node-beam-end) sits just outside it, its round back on the edge, so the block stays uncovered.
+       */
+      private void drawBeam(float x1, float y1, float x2, float y2, boolean endCap) {
          OmniNode b = OmniNode.this;
          float angle = Angles.angle(x1, y1, x2, y2);
          float len = Mathf.dst(x1, y1, x2, y2);
          float ew = b.laserEnd.width * Draw.scl, eh = b.laserEnd.height * Draw.scl;
-         // half an end piece in from each edge; in a short gap the two pieces meet in the middle
-         float in = Math.min(eh / 2f, len / 2f);
-         float dx = Angles.trnsx(angle, in), dy = Angles.trnsy(angle, in);
-         float sx = x1 + dx, sy = y1 + dy, ex = x2 - dx, ey = y2 - dy;
-         if (len > in * 2f + 0.01f) {
-            Draw.rect(b.laser, (sx + ex) / 2f, (sy + ey) / 2f, len - in * 2f, b.laser.height * Draw.scl, angle);
+         float in = endCap ? Math.min(eh / 2f, len) : 0f;
+         float ex = x2 - Angles.trnsx(angle, in), ey = y2 - Angles.trnsy(angle, in);
+         float slen = len - in;
+         if (slen > 0.01f) {
+            Draw.rect(b.laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, b.laser.height * Draw.scl, angle);
          }
-         Draw.rect(b.laserEnd, sx, sy, ew, eh, angle - 90f);
-         Draw.rect(b.laserEnd, ex, ey, ew, eh, angle + 90f);
+         if (endCap) Draw.rect(b.laserEnd, ex, ey, ew, eh, angle + 90f);
       }
 
       /** Only one side of a pair of nodes draws the shared beam. */

@@ -6,6 +6,7 @@ import arc.math.Mathf;
 import arc.math.geom.Point2;
 import arc.struct.Queue;
 import arc.struct.Seq;
+import arc.util.Time;
 import arc.util.Tmp;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -249,13 +250,39 @@ public final class TurretMounts {
       }
    }
 
-   /** hold the control key (Ctrl by default) and click a mounted turret to sit in it, like in a vanilla turret */
+   /** the last tap on a mounted turret (phones): the turret and the time */
+   static MountedTurret lastTapMount;
+   static float lastTapTime = -1000.0F;
+
+   /**
+    * Sitting in a mounted turret, like in a vanilla turret. On a computer: hold the control key (Ctrl by default) and
+    * click it. On a phone: tap it twice quickly (as vanilla turrets are taken on phones); tapping twice the turret you
+    * sit in gets you out.
+    */
    static void controlInput() {
       if (Vars.headless || !Vars.state.isGame() || Vars.player == null || mounts.isEmpty()) return;
-      if (Core.scene.hasMouse() || Core.scene.hasKeyboard()) return;
-      if (!Core.input.keyDown(mindustry.input.Binding.control) || !Core.input.keyTap(mindustry.input.Binding.select)) return;
-      arc.math.geom.Vec2 v = Core.input.mouseWorld();
-      MountedTurret m = covering(mindustry.core.World.toTile(v.x), mindustry.core.World.toTile(v.y));
+      MountedTurret m;
+      if (Vars.mobile) {
+         if (!Core.input.justTouched()) return;
+         float sx = Core.input.mouseX(), sy = Core.input.mouseY();
+         if (Core.scene.hasMouse(sx, sy)) return;
+         arc.math.geom.Vec2 v = Core.input.mouseWorld(sx, sy);
+         m = covering(mindustry.core.World.toTile(v.x), mindustry.core.World.toTile(v.y));
+         boolean second = m != null && m == lastTapMount && Time.time - lastTapTime < 30.0F;
+         lastTapMount = second ? null : m;
+         lastTapTime = second ? -1000.0F : Time.time;
+         if (!second) return;
+         // a double tap on the turret you are in: get out
+         if (m.seat != null && Vars.player.unit() == m.seat.unit()) {
+            mindustry.gen.Call.unitClear(Vars.player);
+            return;
+         }
+      } else {
+         if (Core.scene.hasMouse() || Core.scene.hasKeyboard()) return;
+         if (!Core.input.keyDown(mindustry.input.Binding.control) || !Core.input.keyTap(mindustry.input.Binding.select)) return;
+         arc.math.geom.Vec2 v = Core.input.mouseWorld();
+         m = covering(mindustry.core.World.toTile(v.x), mindustry.core.World.toTile(v.y));
+      }
       if (m == null || m.removed || m.build < 1.0F || m.team != Vars.player.team()) return;
       Unit seat = m.seat().unit();
       if (seat == null || seat.isPlayer()) return;

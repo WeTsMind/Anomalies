@@ -120,15 +120,22 @@ public class MultiPart extends Block {
          // one shared stock: what comes in through a part is the host's, and its products flow out of the parts
          if (h.items != null) this.items = h.items;
          if (h.liquids != null) this.liquids = h.liquids;
-         // the part was placed before it knew its host: join the host's power graph now
-         if (this.power != null) this.updatePowerGraph();
+         // the power graph is joined in updateTile, never here: attach can run in the middle of a graph change
+         // (a block being placed or removed next to the part), and changing the graph there crashes the game
+      }
+
+      /** the host only if it is still the real block (not the construct site that replaces it while it is broken) */
+      Building liveHost() {
+         Building h = this.host;
+         return h != null && h.isValid() && h.tile.build == h && (MultiPart.this.owner == null || h.block == MultiPart.this.owner) ? h : null;
       }
 
       // power: the part is a piece of its host, so it is in the host's graph and passes power on like the host would
 
       @Override
       public Seq<Building> getPowerConnections(Seq<Building> out) {
-         Building h = this.host();
+         // called while power graphs are rebuilt: only the cached host, no lookup (that could attach)
+         Building h = this.liveHost();
          if (this.power == null || h == null || h.power == null) {
             out.clear();
             return out;
@@ -140,7 +147,7 @@ public class MultiPart extends Block {
 
       @Override
       public boolean conductsTo(Building other) {
-         Building h = this.host();
+         Building h = this.liveHost();
          if (h == null || h.power == null) return false;
          if (other == h || other instanceof PartBuild && ((PartBuild)other).link == this.link) return true;
          // like the host: a pure consumer does not share power with a pure consumer next to it
@@ -152,7 +159,9 @@ public class MultiPart extends Block {
          if (this.host == null || !this.host.isValid() || this.host.tile.build != this.host) {
             this.host = null;
             Building b = this.link == -1 ? null : Vars.world.build(this.link);
-            if (b != null && b.team == this.team && !(b instanceof PartBuild)) this.attach(b);
+            // only the block the part belongs to: while the host is being broken its tile holds a construct site
+            if (b != null && b.team == this.team && !(b instanceof PartBuild)
+                  && (MultiPart.this.owner == null || b.block == MultiPart.this.owner)) this.attach(b);
          }
          return this.host;
       }
