@@ -95,13 +95,14 @@ public class ImpactQuarry extends Block {
       this.health = 320;
       this.alwaysUnlocked = true;
       this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.goldNugget, 20, Items.copper, 30, Items.graphite, 10}));
+      // rock (sand, coal, chondrite, quartz) is mined faster than metal ores; titanium is harder than copper and lead
       this.rates.put(Items.copper, 0.75F);
       this.rates.put(Items.lead, 0.77F);
       this.rates.put(Items.sand, 0.90F);
       this.rates.put(Items.coal, 0.90F);
       if (AnomalyMod.chondrite != null) this.rates.put(AnomalyMod.chondrite, 0.90F);
       if (AnomalyMod.quartz != null) this.rates.put(AnomalyMod.quartz, 0.90F);
-      this.rates.put(Items.titanium, 0.85F);
+      this.rates.put(Items.titanium, 0.70F);
       this.rates.put(Items.scrap, 0.70F);
       this.rates.put(AnomalyMod.gold, 0.75F);
       this.rates.put(AnomalyMod.polcim, 0.80F);

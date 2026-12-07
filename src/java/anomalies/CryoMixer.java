@@ -53,7 +53,7 @@ public class CryoMixer extends GenericCrafter {
    };
 
    /** centres of the legs (name-leg0..5, sprite layer 3) from the sprite centre, upright, in sprite pixels, +y up */
-   static final float[] LEG_X = {-25.5F, 23.5F, -34.0F, 32.5F, -25.5F, 23.5F};
+   static final float[] LEG_X = {-24.5F, 24.5F, -33.0F, 33.5F, -24.5F, 24.5F};
    static final float[] LEG_Y = {42.0F, 42.0F, 0.0F, 0.0F, -42.0F, -42.0F};
    /** folded legs sit this far out (fraction of the final offset): hidden under the body */
    static final float FOLDED = 0.45F;
@@ -105,7 +105,7 @@ public class CryoMixer extends GenericCrafter {
 
    /**
     * Only two positions: an odd rotation stands upright (third row on top, the sprite as drawn), an even one lies on
-    * its side (third row on the right, the sprite turned and mirrored).
+    * its side (third row on the right: the sprite flipped over its bottom-left to top-right diagonal, so the light stays on the right).
     */
    static boolean vertical(int rotation) {
       return Mathf.mod(rotation, 2) == 1;
@@ -124,7 +124,7 @@ public class CryoMixer extends GenericCrafter {
       return y + (vertical(rotation) ? 4.0F : 0.0F);
    }
 
-   /** draws one sprite layer upright, or on its side: turned a quarter and mirrored horizontally */
+   /** draws one sprite layer upright, or on its side: flipped over the bottom-left to top-right diagonal, (x, y) -> (y, x) */
    static void drawLayer(TextureRegion r, float x, float y, int rotation) {
       if (vertical(rotation)) {
          Draw.rect(r, x, y);
@@ -206,7 +206,7 @@ public class CryoMixer extends GenericCrafter {
          for (int i = 0; i < 6; i++) {
             TextureRegion lr = CryoMixer.this.legRegions[i];
             if (lr == null || !lr.found()) continue;
-            // on its side the sprite is mirrored and turned a quarter clockwise: (x, y) -> (y, x)
+            // on its side the sprite is flipped over its diagonal: (x, y) -> (y, x)
             float lx = (up ? LEG_X[i] : LEG_Y[i]) / 4.0F * p, ly = (up ? LEG_Y[i] : LEG_X[i]) / 4.0F * p;
             drawLayer(lr, cx + lx, cy + ly, r);
          }
@@ -214,11 +214,11 @@ public class CryoMixer extends GenericCrafter {
          drawLayer(CryoMixer.this.tankRegion, cx, cy, r);
          if (fill > 0.001F) {
             // the moving liquid texture of vanilla tanks and conduits; the tank is exactly 1x2 tiles (8x16 units),
-            // its centre is a quarter unit off the sprite centre (upright: left, on its side: down)
+            // centred on the sprite
             TextureRegion frame = Vars.renderer.getFluidFrames()[0][Liquids.water.getAnimationFrame()];
             Tmp.c1.set(Liquids.water.color).lerp(Liquids.cryofluid.color, this.mix).a(1.0F);
             for (int i = -1; i <= 1; i += 2) {
-               float fx = up ? cx - 0.25F : cx + i * 4.0F, fy = up ? cy + i * 4.0F : cy - 0.25F;
+               float fx = up ? cx : cx + i * 4.0F, fy = up ? cy + i * 4.0F : cy;
                Drawf.liquid(frame, fx, fy, fill, Tmp.c1);
             }
             Draw.color();

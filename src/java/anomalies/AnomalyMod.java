@@ -72,6 +72,8 @@ public class AnomalyMod extends Mod {
    public static Item quartzGlass;
    public static Block quartzFurnace;
    public static Block impactGenerator;
+   public static Block solarPanel;
+   public static Block largeSolarPanel;
    public static Block quartzDuct;
    public static Block omniNode;
    public static Block minigunTurret;
@@ -217,7 +219,7 @@ public class AnomalyMod extends Mod {
       // the silicon smelter and graphite press take chondrite in place of coal
       acceptChondrite(Blocks.siliconSmelter);
       acceptChondrite(Blocks.graphitePress);
-      // thermal separator: 2 chondrite -> 1 graphite every second, 35 power units/second;
+      // thermal separator: 2 chondrite -> 1 graphite every second, needs no power;
       // a flame like the silicon smelter's burns over the rhombus while it works (-top = the rhombus, drawn by DrawFlame with the glow)
       thermalSeparator = new GenericCrafter("thermal-separator") {
          {
@@ -227,7 +229,6 @@ public class AnomalyMod extends Mod {
             this.craftTime = 60.0F;
             this.itemCapacity = 10;
             this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.chondrite, 2}));
-            this.consumePower(35.0F / 60.0F);
             this.outputItem = new ItemStack(Items.graphite, 1);
             this.craftEffect = mindustry.content.Fx.smeltsmoke;
             this.ambientSound = mindustry.gen.Sounds.loopSmelter;
@@ -283,7 +284,7 @@ public class AnomalyMod extends Mod {
          this.rates.put(AnomalyMod.quartz, 0.60F);
          this.rates.put(Items.scrap, 0.50F);
       }};
-      // automatic impact drill: like the jackhammer drill (no fuel, rising hammer), faster and takes titanium
+      // automatic impact drill: like the jackhammer drill (no fuel, rising hammer), faster and takes titanium and ruby
       autoImpactDrill = new ImpactQuarry("auto-impact-drill") {{
          this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 30, Items.graphite, 15}));
          this.needsFuel = false;
@@ -299,6 +300,7 @@ public class AnomalyMod extends Mod {
          this.rates.put(AnomalyMod.quartz, 0.78F);
          this.rates.put(Items.scrap, 0.55F);
          this.rates.put(Items.titanium, 0.30F);
+         this.rates.put(AnomalyMod.ruby, 0.28F);
       }};
       // created after ruby and quartz exist: its cost uses them
       wallBreaker = new WallBreaker("wall-breaker");
@@ -355,8 +357,25 @@ public class AnomalyMod extends Mod {
             this.drawer = new DrawMulti(new DrawDefault(), heat, new DrawFlame(Color.valueOf("ffef99")));
          }
       };
-      // impact generator (2x1): 70 power units/second, the orange strikers beat back and forth
+      // impact generator (2x1): burns 1 chondrite a second for 60 power units/second, the orange strikers beat back and forth
       impactGenerator = new ImpactGenerator("impact-generator");
+      // solar panel (2x2): 50 power units/second in full light (less at night and with the map's solar multiplier);
+      // its corner legs lie under other blocks and unfold when it is built
+      solarPanel = new LargeSolarPanel("solar-panel", false) {{
+         this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.quartz, 20, AnomalyMod.ruby, 20, Items.copper, 20, Items.lead, 10}));
+         this.health = 200;
+         this.powerProduction = 50.0F / 60.0F;
+         this.legX = new float[]{-27.0F, 27.0F, -27.0F, 27.0F};
+         this.legY = new float[]{27.0F, 27.0F, -27.0F, -27.0F};
+      }};
+      // large portable solar panel (4x2): 96 power units/second in full light
+      largeSolarPanel = new LargeSolarPanel("large-solar-panel", true) {{
+         this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.gold, 20, Items.silicon, 50, AnomalyMod.quartzGlass, 25}));
+         this.health = 400;
+         this.powerProduction = 96.0F / 60.0F;
+         this.legX = new float[]{-59.0F, 59.0F, -59.0F, 59.0F};
+         this.legY = new float[]{27.0F, 27.0F, -27.0F, -27.0F};
+      }};
       // quartz duct: 15 items/second, holds 2 items, joins like a conveyor
       quartzDuct = new QuartzDuct("quartz-duct");
       // omnidirectional power node: beams to the sides and the diagonals
@@ -376,6 +395,9 @@ public class AnomalyMod extends Mod {
             this.rates.put(e.key, Math.round((e.value + 0.22F) * 100.0F) / 100.0F);
          }
          this.rates.put(AnomalyMod.tratat, 0.56F);
+         // the hardest ores, only the laser quarry takes them: thorium (hardness 4) and tungsten (5)
+         this.rates.put(Items.thorium, 0.80F);
+         this.rates.put(Items.tungsten, 0.72F);
          this.consumePower(1.0F);
       }};
    }

@@ -86,6 +86,8 @@ public class AnomalyTurret extends PowerTurret {
          if (!Vars.net.client()) {
             TurretBall var2 = new TurretBall();
             var2.launch(var1.rotation(), var1.team);
+            // 20 damage per second to each target: a strike every 15 ticks (4 a second) of 5
+            var2.strikeDamage = 20.0F * TurretBall.STRIKE_INTERVAL / 60.0F;
             AnomalyManager.place(var2, var1.x, var1.y);
             var2.age = 0.0F;
             var2.life = 50.0F;

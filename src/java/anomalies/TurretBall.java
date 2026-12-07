@@ -24,6 +24,8 @@ public class TurretBall extends BallLightningAnomaly {
    static final int BUILD_RADIUS = 2;
    static final int MAX_TARGETS = 3;
    public Team team;
+   /** damage of one strike (a strike every 15 ticks, up to 3 targets); the Anomaly Turret's own balls hit for less */
+   public float strikeDamage = STRIKE_DAMAGE;
    float vx;
    float vy;
    float ox;
@@ -102,12 +104,12 @@ public class TurretBall extends BallLightningAnomaly {
                         Building var11 = (Building)var1;
                         var10 = var11.x;
                         var15 = var11.y;
-                        AlloyDmg.hit(var11, 150.0F);
+                        AlloyDmg.hit(var11, this.strikeDamage);
                      } else {
                         Unit var16 = (Unit)var1;
                         var10 = var16.x;
                         var15 = var16.y;
-                        AlloyDmg.hit(var16, 150.0F);
+                        AlloyDmg.hit(var16, this.strikeDamage);
                      }
 
                      this.sx[var12] = var10;

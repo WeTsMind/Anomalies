@@ -159,6 +159,8 @@ public class MirrorAnomaly extends Anomaly {
    }
 
    void handle(Bullet var1, float var2, float var3) {
+      // Demolisher shells go straight through the mirror anomaly (not through the alloy arc mirror)
+      if (var1.type instanceof WreckBullet && !(this instanceof AlloyArcMirror)) return;
       if (!AnomalyManager.reflected.contains(var1.id)) {
          if (var1.type.speed > 0.01F) {
             float var19 = var1.x - var1.vel.x * Time.delta;

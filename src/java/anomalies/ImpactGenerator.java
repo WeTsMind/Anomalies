@@ -14,17 +14,17 @@ import mindustry.graphics.Drawf;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.world.Tile;
-import mindustry.world.blocks.power.PowerGenerator;
+import mindustry.world.blocks.power.ConsumeGenerator;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Impact generator, a 2x1 block: makes 40 power units/second. While it works the three orange strikers (sprite layer 2)
+ * Impact generator, a 2x1 block: burns 1 carbonaceous chondrite a second and makes 60 power units/second. While it works the three orange strikers (sprite layer 2)
  * move back and forth along their slots, between the back (layer 3) and the body (layer 1), each a third of a beat apart.
  *
  * Like the other non-square blocks: the generator itself is one tile and the second tile is a hidden part (MultiPart).
  * Two positions: an even rotation lies as drawn (horizontal), an odd one stands upright (the sprite turned and mirrored).
  */
-public class ImpactGenerator extends PowerGenerator {
+public class ImpactGenerator extends ConsumeGenerator {
    /** offset of the second tile from the generator's tile: lying, standing */
    static final int[][][] PARTS = {
       {{1, 0}},
@@ -43,13 +43,18 @@ public class ImpactGenerator extends PowerGenerator {
    public ImpactGenerator(String name) {
       super(name);
       this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{
-         AnomalyMod.quartz, 10, Items.lead, 20, Items.copper, 10}));
+         AnomalyMod.quartz, 40, Items.lead, 50, Items.copper, 40}));
       this.size = 1;
       this.health = 160;
       this.rotate = true;
       this.rotateDraw = false;
       this.drawArrow = false;
-      this.powerProduction = 40.0F / 60.0F;
+      this.powerProduction = 60.0F / 60.0F;
+      // one chondrite lasts a second
+      this.consumeItem(AnomalyMod.chondrite);
+      this.itemDuration = 60.0F;
+      this.warmupSpeed = 1.0F / 60.0F;
+      this.generateEffect = mindustry.content.Fx.none;
       this.buildType = () -> new ImpactGeneratorBuild();
       this.part = new MultiPart(name + "-part").owner(this);
    }
@@ -105,9 +110,7 @@ public class ImpactGenerator extends PowerGenerator {
       drawLayer(this.region, centerX(plan.drawx(), plan.rotation), centerY(plan.drawy(), plan.rotation), plan.rotation);
    }
 
-   public class ImpactGeneratorBuild extends GeneratorBuild {
-      /** 0 = still, 1 = running at full speed */
-      public float warmup;
+   public class ImpactGeneratorBuild extends ConsumeGeneratorBuild {
       /** phase of the strikers' beat */
       public float beat;
       float partTimer;
@@ -132,10 +135,7 @@ public class ImpactGenerator extends PowerGenerator {
       @Override
       public void updateTile() {
          super.updateTile();
-         // needs no fuel: always makes its full 40 power units/second
-         this.productionEfficiency = 1.0F;
-         this.warmup = Mathf.approachDelta(this.warmup, this.enabled ? 1.0F : 0.0F, 1.0F / 60.0F);
-         this.beat += Time.delta * this.warmup;
+         // warmup (0 = still, 1 = full speed) follows the fuel: it runs while it has chondrite         this.beat += Time.delta * this.warmup;
          this.partTimer += Time.delta;
          if (this.partTimer >= 30.0F) {
             this.partTimer = 0.0F;

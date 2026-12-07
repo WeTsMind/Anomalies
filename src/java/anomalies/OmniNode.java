@@ -49,6 +49,10 @@ public class OmniNode extends BeamNode {
       // own pure white beam textures, so the yellow tint stays clean yellow
       this.laser = Core.atlas.find(this.name + "-beam");
       this.laserEnd = Core.atlas.find(this.name + "-beam-end");
+      // the white middle of the beam strip (its rows 4..7 of 12): laid over the end piece's yellow ring, so the beam
+      // runs into the white of the end piece without a cut
+      int h = this.laser.height, core = Math.max(1, h / 3);
+      this.laserCore = new TextureRegion(this.laser, 0, (h - core) / 2, this.laser.width, core);
       this.bodyRegion = Core.atlas.find(this.name + "-body");
       for (int i = 0; i < 8; i++) {
          this.legRegions[i] = Core.atlas.find(this.name + "-leg" + i);
@@ -56,7 +60,7 @@ public class OmniNode extends BeamNode {
    }
 
    /** Legs are numbered like Geometry.d8: 0 = right, 1 = up-right, 2 = up ... 7 = down-right. */
-   public TextureRegion bodyRegion;
+   public TextureRegion bodyRegion, laserCore;
    public TextureRegion[] legRegions = new TextureRegion[8];
    /** How far (world units, per axis) a folded leg is pulled in under the body. */
    public float legTravel = 2.0F;
@@ -238,7 +242,13 @@ public class OmniNode extends BeamNode {
          if (slen > 0.01f) {
             Draw.rect(b.laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, b.laser.height * Draw.scl, angle);
          }
-         if (endCap) Draw.rect(b.laserEnd, ex, ey, ew, eh, angle + 90f);
+         if (endCap) {
+            Draw.rect(b.laserEnd, ex, ey, ew, eh, angle + 90f);
+            // the white core goes on over the ring up to the end piece's centre: no yellow cut across the beam
+            float clen = Math.min(eh / 2f + 1f, len);
+            float cx = ex - Angles.trnsx(angle, clen / 2f), cy = ey - Angles.trnsy(angle, clen / 2f);
+            Draw.rect(b.laserCore, cx, cy, clen, b.laserCore.height * Draw.scl, angle);
+         }
       }
 
       /** Only one side of a pair of nodes draws the shared beam. */
