@@ -18,7 +18,7 @@ import mindustry.world.blocks.power.ConsumeGenerator;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Impact generator, a 2x1 block: burns 1 carbonaceous chondrite a second and makes 60 power units/second. While it works the three orange strikers (sprite layer 2)
+ * Impact generator, a 2x1 block: burns 1 carbonaceous chondrite a second and makes 60 power units/second, giving off 10 carbon dioxide a second. While it works the three orange strikers (sprite layer 2)
  * move back and forth along their slots, between the back (layer 3) and the body (layer 1), each a third of a beat apart.
  *
  * Like the other non-square blocks: the generator itself is one tile and the second tile is a hidden part (MultiPart).
@@ -55,6 +55,18 @@ public class ImpactGenerator extends ConsumeGenerator {
       this.itemDuration = 60.0F;
       this.warmupSpeed = 1.0F / 60.0F;
       this.generateEffect = mindustry.content.Fx.none;
+      // by-product: 10 carbon dioxide a second while it works, pushed out to the neighbours (of both tiles)
+      this.hasLiquids = true;
+      this.outputsLiquid = true;
+      this.liquidCapacity = 50.0F;
+      // holds up to 50 carbon dioxide: when nothing takes the gas away and it fills up, the generator blows up
+      this.explodeOnFull = true;
+      this.explosionRadius = 3;
+      this.explosionDamage = 200;
+      this.explosionShake = 3.0F;
+      this.explosionShakeDuration = 10.0F;
+      this.explodeEffect = mindustry.content.Fx.reactorExplosion;
+      this.outputLiquid = new mindustry.type.LiquidStack(AnomalyMod.carbonDioxide, 10.0F / 60.0F);
       this.buildType = () -> new ImpactGeneratorBuild();
       this.part = new MultiPart(name + "-part").owner(this);
    }

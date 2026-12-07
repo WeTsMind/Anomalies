@@ -71,6 +71,8 @@ final class AnomalyPaths {
          timer = 1000.0F;
       });
       Events.run(EventType.Trigger.update, AnomalyPaths::update);
+      // the way around for every AI unit, flying ones and direct movers too
+      Events.run(EventType.Trigger.afterGameUpdate, AnomalySteer::update);
    }
 
    /** wraps the costs of the flow fields, of the command paths and the ones the unit types keep themselves */

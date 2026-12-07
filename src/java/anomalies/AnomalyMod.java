@@ -73,7 +73,9 @@ public class AnomalyMod extends Mod {
    public static Block quartzFurnace;
    public static Block impactGenerator;
    public static Liquid syntheticFuel;
+   public static Liquid carbonDioxide;
    public static Block distillationMachine;
+   public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
    public static Block quartzDuct;
@@ -359,7 +361,14 @@ public class AnomalyMod extends Mod {
             this.drawer = new DrawMulti(new DrawDefault(), heat, new DrawFlame(Color.valueOf("ffef99")));
          }
       };
-      // impact generator (2x1): burns 1 chondrite a second for 60 power units/second, the orange strikers beat back and forth
+      // impact generator (2x1): burns 1 chondrite a second for 60 power units/second and gives off 10 carbon dioxide a second, the orange strikers beat back and forth
+      // carbon dioxide: a gas, the by-product of the impact generator; icon carbon-dioxide.png
+      carbonDioxide = new Liquid("carbon-dioxide", Color.valueOf("7d7071")) {{
+         this.gas = true;
+         this.flammability = 0.0F;
+         this.explosiveness = 0.0F;
+         this.temperature = 0.5F;
+      }};
       impactGenerator = new ImpactGenerator("impact-generator");
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
@@ -369,9 +378,11 @@ public class AnomalyMod extends Mod {
          this.temperature = 0.5F;
          this.heatCapacity = 0.4F;
       }};
-      // distillation machine (2x2): 2 chondrite + 5 water/s + 35 power/s -> 3 synthetic fuel/s; the tank fills with water,
+      // distillation machine (2x2): 2 chondrite + 10 water/s + 35 power/s -> 10 synthetic fuel/s; the tank fills with water,
       // turns the fuel's colour while it works, and the impeller under the liquid turns
       distillationMachine = new DistillationMachine("distillation-machine", syntheticFuel);
+      // fuel generator (2x2): 7 synthetic fuel/s -> 115 power/s + 25 carbon dioxide/s; blows up when 100 gas fill it
+      fuelGenerator = new FuelGenerator("fuel-generator", syntheticFuel, carbonDioxide);
       // solar panel (2x2): 50 power units/second in full light (less at night and with the map's solar multiplier);
       // its corner legs lie under other blocks and unfold when it is built
       solarPanel = new LargeSolarPanel("solar-panel", false) {{

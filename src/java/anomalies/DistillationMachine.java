@@ -20,8 +20,8 @@ import mindustry.world.blocks.production.GenericCrafter;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Distillation machine ("перегонная машина"), 2x2: 2 carbonaceous chondrite + 5 water/second + 35 power/second
- * -> 3 synthetic fuel/second.
+ * Distillation machine ("перегонная машина"), 2x2: 2 carbonaceous chondrite + 10 water/second + 35 power/second
+ * -> 10 synthetic fuel/second.
  *
  * Sprite layers (peregon.ase): name-bottom the dark tank (the middle tile), name-ventil the impeller in it, name-top the
  * frame with the glare. The tank fills with water as it comes in; while it works the liquid turns the colour of the fuel
@@ -54,9 +54,9 @@ public class DistillationMachine extends GenericCrafter {
       this.hasPower = true;
       this.outputsLiquid = true;
       this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.chondrite, 2}));
-      this.consumeLiquid(Liquids.water, 5.0F / 60.0F);
+      this.consumeLiquid(Liquids.water, 10.0F / 60.0F);
       this.consumePower(35.0F / 60.0F);
-      this.outputLiquid = new LiquidStack(fuel, 3.0F / 60.0F);
+      this.outputLiquid = new LiquidStack(fuel, 10.0F / 60.0F);
       this.ambientSound = mindustry.gen.Sounds.loopMachine;
       this.ambientSoundVolume = 0.05F;
       this.buildType = () -> new DistillationBuild();

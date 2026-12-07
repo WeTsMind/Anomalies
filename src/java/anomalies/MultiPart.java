@@ -186,6 +186,11 @@ public class MultiPart extends Block {
             if (gc.outputLiquids != null) for (LiquidStack s : gc.outputLiquids) this.dumpLiquid(s.liquid, 2.0F);
             if (gc.outputItems != null) for (ItemStack s : gc.outputItems) this.dump(s.item);
          }
+         // a generator's by-product liquid (the impact generator's carbon dioxide)
+         if (h.block instanceof mindustry.world.blocks.power.ConsumeGenerator) {
+            LiquidStack out = ((mindustry.world.blocks.power.ConsumeGenerator)h.block).outputLiquid;
+            if (out != null) this.dumpLiquid(out.liquid, 2.0F);
+         }
       }
 
       @Override
