@@ -37,6 +37,8 @@ public class FuelGenerator extends ConsumeGenerator {
    static final float TRAVEL = 5.0F;
    /** how much the fuel hides the tank at most */
    static final float LIQUID_ALPHA = 0.85F;
+   /** the window in the body that shows the fuel, world units (sprite pixels 14..49) */
+   static final float WINDOW = 9.0F;
 
    public final Liquid fuel;
    public TextureRegion bottomRegion, topRegion;
@@ -61,7 +63,8 @@ public class FuelGenerator extends ConsumeGenerator {
       this.explosionDamage = 350;
       this.explosionShake = 4.0F;
       this.explosionShakeDuration = 12.0F;
-      this.explodeEffect = Fx.reactorExplosion;
+      // a pressure burst of the gas, not a reactor blast
+      this.explodeEffect = PressureBurst.of(4 * 8.0F);
       this.warmupSpeed = 1.0F / 60.0F;
       this.generateEffect = Fx.none;
       this.ambientSound = Sounds.loopMachine;
@@ -105,9 +108,10 @@ public class FuelGenerator extends ConsumeGenerator {
          }
          float fill = Mathf.clamp(this.liquids.get(b.fuel) / b.liquidCapacity * 4.0F);
          if (fill > 0.001F) {
-            // the tank is exactly the middle tile; the moving liquid texture of the vanilla tanks
+            // the moving liquid texture of the vanilla tanks, stretched over the window (36 sprite pixels = 9 units)
             TextureRegion frame = Vars.renderer.getFluidFrames()[0][Liquids.water.getAnimationFrame()];
-            Drawf.liquid(frame, this.x, this.y, fill * LIQUID_ALPHA, b.fuel.color);
+            Draw.color(b.fuel.color, fill * LIQUID_ALPHA * b.fuel.color.a);
+            Draw.rect(frame, this.x, this.y, WINDOW, WINDOW);
             Draw.color();
          }
          Draw.rect(b.topRegion, this.x, this.y);

@@ -65,10 +65,20 @@ public class ImpactGenerator extends ConsumeGenerator {
       this.explosionDamage = 200;
       this.explosionShake = 3.0F;
       this.explosionShakeDuration = 10.0F;
-      this.explodeEffect = mindustry.content.Fx.reactorExplosion;
+      // a pressure burst of the gas, not a reactor blast
+      this.explodeEffect = PressureBurst.of(3 * 8.0F);
       this.outputLiquid = new mindustry.type.LiquidStack(AnomalyMod.carbonDioxide, 10.0F / 60.0F);
       this.buildType = () -> new ImpactGeneratorBuild();
       this.part = new MultiPart(name + "-part").owner(this);
+   }
+
+   /**
+    * the rotation only turns the sprite, the liquid goes out on every side: conduits next to it bend into it like into
+    * any tank (for a rotating block they would only join the side it faces)
+    */
+   @Override
+   public boolean rotatedOutput(int x, int y) {
+      return false;
    }
 
    @Override

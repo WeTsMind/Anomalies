@@ -66,6 +66,8 @@ public class MultiPart extends Block {
          this.hasPower = this.owner.hasPower;
          this.connectedPower = this.owner.connectedPower;
          this.conductivePower = this.owner.conductivePower;
+         // a part of a block that gives out liquid gives it out too: conduits next to the part bend into it
+         this.outputsLiquid = this.owner.outputsLiquid;
       }
       super.init();
    }

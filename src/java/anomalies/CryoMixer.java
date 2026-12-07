@@ -88,6 +88,15 @@ public class CryoMixer extends GenericCrafter {
       this.part = new MultiPart(name + "-part").owner(this);
    }
 
+   /**
+    * the rotation only turns the sprite, the liquid goes out on every side: conduits next to it bend into it like into
+    * any tank (for a rotating block they would only join the side it faces)
+    */
+   @Override
+   public boolean rotatedOutput(int x, int y) {
+      return false;
+   }
+
    @Override
    public void load() {
       super.load();

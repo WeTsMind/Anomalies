@@ -79,6 +79,10 @@ public class AnomalyMod extends Mod {
    public static Block solarPanel;
    public static Block largeSolarPanel;
    public static Block quartzDuct;
+   public static Block modernOverflowGate;
+   public static Block modernUnderflowGate;
+   public static Block modernJunction;
+   public static Block modernRouter;
    public static Block omniNode;
    public static Block minigunTurret;
 
@@ -402,6 +406,10 @@ public class AnomalyMod extends Mod {
       }};
       // quartz duct: 15 items/second, holds 2 items, joins like a conveyor
       quartzDuct = new QuartzDuct("quartz-duct");
+      modernOverflowGate = new ModernOverflowGate("modern-overflow-gate", false);
+      modernUnderflowGate = new ModernOverflowGate("modern-underflow-gate", true);
+      modernJunction = new ModernJunction("modern-junction");
+      modernRouter = new ModernRouter("modern-router");
       // omnidirectional power node: beams to the sides and the diagonals
       omniNode = new OmniNode("omni-node");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
@@ -428,6 +436,13 @@ public class AnomalyMod extends Mod {
 
    public void init() {
       AnomalyManager.init();
+      // meteor map generator: one more filter in the editor's Generate window
+      {
+         arc.func.Prov<mindustry.maps.filters.GenerateFilter>[] old = mindustry.maps.Maps.allFilterTypes;
+         arc.func.Prov<mindustry.maps.filters.GenerateFilter>[] all = java.util.Arrays.copyOf(old, old.length + 1);
+         all[old.length] = MeteorFilter::new;
+         mindustry.maps.Maps.allFilterTypes = all;
+      }
       UiGuard.init();
       RiftSpawner.init();
       PolcimOre.init();
