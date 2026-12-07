@@ -135,7 +135,8 @@ public class ImpactGenerator extends ConsumeGenerator {
       @Override
       public void updateTile() {
          super.updateTile();
-         // warmup (0 = still, 1 = full speed) follows the fuel: it runs while it has chondrite         this.beat += Time.delta * this.warmup;
+         // warmup (0 = still, 1 = full speed) follows the fuel: it runs while it has chondrite
+         this.beat += Time.delta * this.warmup;
          this.partTimer += Time.delta;
          if (this.partTimer >= 30.0F) {
             this.partTimer = 0.0F;

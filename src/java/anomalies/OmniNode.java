@@ -140,13 +140,7 @@ public class OmniNode extends BeamNode {
             }
 
             if (prev != null && prev.isAdded() && !stillLinked) {
-               prev.power.links.removeValue(this.pos());
-               this.power.links.removeValue(prev.pos());
-               PowerGraph graph = new PowerGraph();
-               graph.reflow(this);
-               if (prev.power.graph != graph) {
-                  new PowerGraph().reflow(prev);
-               }
+               this.unlink(prev);
             }
 
             if (next != null) {
@@ -154,6 +148,68 @@ public class OmniNode extends BeamNode {
                next.power.links.addUnique(this.pos());
                this.power.graph.addGraph(next.power.graph);
             }
+         }
+         this.dropStrayLinks();
+      }
+
+      /**
+       * Power links of this node that none of its beams makes (e.g. ones the game adds itself when a block is placed in
+       * line with a beam node: it only knows the 4 straight directions) are taken off, or power would keep flowing
+       * through a beam that is not there. Links of plain power nodes (their lasers) stay.
+       */
+      void dropStrayLinks() {
+         for (int k = this.power.links.size - 1; k >= 0; k--) {
+            int pos = this.power.links.get(k);
+            Building b = Vars.world.build(pos);
+            if (b == null || b.power == null) {
+               this.power.links.removeIndex(k);
+               continue;
+            }
+            if (b.block instanceof PowerNode) continue;
+            // a plain beam node with a longer range may beam to this node from further than this node reaches
+            if (b instanceof BeamNodeBuild && beamsTo((BeamNodeBuild)b, this)) continue;
+            boolean beamed = false;
+            for (Building l : this.links) {
+               if (l == b) { beamed = true; break; }
+            }
+            if (!beamed) this.unlink(b);
+         }
+      }
+
+      /** whether the beam node `from` has a beam to `to` */
+      boolean beamsTo(BeamNodeBuild from, Building to) {
+         if (from.links == null) return false;
+         for (Building l : from.links) if (l == to) return true;
+         return false;
+      }
+
+      /**
+       * Cuts the power link to `other` and splits the power graph. Every block of the old graph ends up in a live graph:
+       * a block left in the old one would keep the power it last had, as that graph is no longer updated.
+       */
+      void unlink(Building other) {
+         PowerGraph old = this.power.graph;
+         Building[] members = old.all.toArray(Building.class);
+         other.power.links.removeValue(this.pos());
+         this.power.links.removeValue(other.pos());
+         PowerGraph graph = new PowerGraph();
+         graph.reflow(this);
+         if (other.power.graph != graph) {
+            new PowerGraph().reflow(other);
+         }
+         for (Building b : members) {
+            if (b != null && b.isAdded() && b.power != null && b.power.graph == old) new PowerGraph().reflow(b);
+         }
+      }
+
+      @Override
+      public void onProximityRemoved() {
+         // the same for the graph this node leaves when it is removed (its power links are cut here)
+         PowerGraph old = this.power.graph;
+         Building[] members = old.all.toArray(Building.class);
+         super.onProximityRemoved();
+         for (Building b : members) {
+            if (b != null && b != this && b.isAdded() && b.power != null && b.power.graph == old) new PowerGraph().reflow(b);
          }
       }
 
