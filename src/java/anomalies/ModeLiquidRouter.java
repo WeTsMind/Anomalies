@@ -1,19 +1,12 @@
 package anomalies;
 
 import arc.Core;
-import arc.Events;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
-import arc.input.KeyCode;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
-import mindustry.Vars;
 import mindustry.content.Items;
-import mindustry.game.EventType;
 import mindustry.gen.Building;
-import mindustry.input.DesktopInput;
-import mindustry.input.InputHandler;
-import mindustry.input.PlaceMode;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.type.Liquid;
@@ -21,21 +14,29 @@ import mindustry.world.blocks.liquid.LiquidRouter;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Liquid router ("жидкостный роутер") with three modes, switched by a right click on it:
- *  0 - a plain liquid router (no arrows): takes from every side, gives to every side;
- *  1 - "arrows in" (arrows pointing out of the block): gives liquid only to its two sides, takes it only from the
- *      front and the back;
- *  2 - "arrows out" (arrows pointing into the block): takes liquid only from its two sides, gives it only to the front
- *      and the back.
- * The sides are the arrow axis: left and right as drawn, turned with the block's rotation (R when placing, or R while
+ * Liquid router ("жидкостный роутер") with five modes, switched by a left click (a tap) on it. The arrows show which way
+ * the liquid goes on each side: an arrow pointing out of the block = it only gives liquid there, pointing in = it only
+ * takes liquid there.
+ *  0 - a plain liquid router (no arrows): takes and gives on every side;
+ *  1 - "arrows in" (2 arrows out): gives only to the left and right, takes only from the front and back;
+ *  2 - "arrows out" (2 arrows in): takes only from the left and right, gives only to the front and back;
+ *  3 - "arrows in2" (3 arrows out): gives to the left, right and top, takes only from the bottom;
+ *  4 - "arrows out2" (3 arrows in): takes from the left, right and top, gives only to the bottom.
+ * Left, right, top and bottom are as drawn in the sprite, turned with the block's rotation (R when placing, or R while
  * hovering over a placed one).
  *
- * Sprites (liquid-router.aseprite): name-bottom (the dark middle), name (the frame), name-arrows-in, name-arrows-out.
+ * Sprites (liquid-router.aseprite): name-bottom (the dark middle), name (the frame), name-arrows-in, name-arrows-out,
+ * name-arrows-in2, name-arrows-out2.
  */
 public class ModeLiquidRouter extends LiquidRouter {
-   public static final int MODES = 3;
+   public static final int MODES = 5;
+   /** for each mode, the sides (bit per side relative to the rotation: 1 right, 2 top, 4 left, 8 bottom) that only give */
+   static final int[] GIVE = {0, 1 | 4, 2 | 8, 1 | 2 | 4, 8};
+   /** for each mode, the sides that only take */
+   static final int[] TAKE = {0, 2 | 8, 1 | 4, 8, 1 | 2 | 4};
+   static final String[] ARROWS = {null, "arrows-in", "arrows-out", "arrows-in2", "arrows-out2"};
 
-   public TextureRegion arrowsIn, arrowsOut;
+   public final TextureRegion[] arrows = new TextureRegion[MODES];
 
    public ModeLiquidRouter(String name) {
       super(name);
@@ -49,14 +50,17 @@ public class ModeLiquidRouter extends LiquidRouter {
       this.rotate = true;
       this.quickRotate = true;
       this.saveConfig = true;
+      // a tap on it switches the mode and is not used for anything else
+      this.consumesTap = true;
       this.config(Integer.class, (ModeLiquidRouterBuild b, Integer v) -> b.mode = Math.floorMod(v, MODES));
    }
 
    @Override
    public void load() {
       super.load();
-      this.arrowsIn = Core.atlas.find(this.name + "-arrows-in");
-      this.arrowsOut = Core.atlas.find(this.name + "-arrows-out");
+      for (int m = 0; m < MODES; m++) {
+         this.arrows[m] = ARROWS[m] == null ? null : Core.atlas.find(this.name + "-" + ARROWS[m]);
+      }
    }
 
    /** conduits next to it bend into it from any side (a rotated block would only be looked at from the front) */
@@ -65,58 +69,28 @@ public class ModeLiquidRouter extends LiquidRouter {
       return false;
    }
 
-   static {
-      Events.run(EventType.Trigger.update, ModeLiquidRouter::updateInput);
-   }
-
-   /** the router the right button went down on; while it is held the game must not start taking blocks apart */
-   static ModeLiquidRouterBuild pressed;
-
-   /**
-    * Right click on a liquid router switches its mode. The same button also starts the "break blocks" selection, so
-    * while it is held after a click on a router that selection is cancelled every frame: the router stays.
-    */
-   static void updateInput() {
-      if (Vars.headless || Vars.control == null || !Vars.state.isGame() || Vars.player == null) {
-         pressed = null;
-         return;
-      }
-      InputHandler input = Vars.control.input;
-      if (!(input instanceof DesktopInput)) return;
-      DesktopInput desk = (DesktopInput)input;
-      if (Core.input.keyTap(KeyCode.mouseRight) && input.block == null && !input.commandMode && !Core.scene.hasMouse()) {
-         Building b = Vars.world.buildWorld(Core.input.mouseWorldX(), Core.input.mouseWorldY());
-         if (b instanceof ModeLiquidRouterBuild && b.interactable(Vars.player.team())) {
-            pressed = (ModeLiquidRouterBuild)b;
-            pressed.configure(Math.floorMod(pressed.mode + 1, MODES));
-         }
-      }
-      if (pressed != null) {
-         if (desk.mode == PlaceMode.breaking) desk.mode = PlaceMode.none;
-         desk.deleting = false;
-         if (!Core.input.keyDown(KeyCode.mouseRight)) pressed = null;
-      }
-   }
-
    public class ModeLiquidRouterBuild extends LiquidRouterBuild {
       public int mode;
 
-      /** whether that neighbour is on one of the two sides (the arrow axis) */
-      boolean side(Building other) {
+      /** the bit of the side that neighbour is on (relative to the rotation), 0 if it is not next to it */
+      int sideBit(Building other) {
          int d = this.relativeToEdge(other.tile);
-         return d >= 0 && (d & 1) == (this.rotation & 1);
+         if (d < 0) return 0;
+         return 1 << Math.floorMod(d - this.rotation, 4);
       }
 
       boolean takesFrom(Building other) {
-         if (this.mode == 1) return !this.side(other);
-         if (this.mode == 2) return this.side(other);
-         return true;
+         return (GIVE[this.mode] & this.sideBit(other)) == 0;
       }
 
       boolean givesTo(Building other) {
-         if (this.mode == 1) return this.side(other);
-         if (this.mode == 2) return !this.side(other);
-         return true;
+         return (TAKE[this.mode] & this.sideBit(other)) == 0;
+      }
+
+      /** left click: the next mode */
+      @Override
+      public void tapped() {
+         this.configure(Math.floorMod(this.mode + 1, MODES));
       }
 
       @Override
@@ -146,8 +120,8 @@ public class ModeLiquidRouter extends LiquidRouter {
       @Override
       public void draw() {
          super.draw();
-         TextureRegion arrows = this.mode == 1 ? ModeLiquidRouter.this.arrowsIn : this.mode == 2 ? ModeLiquidRouter.this.arrowsOut : null;
-         if (arrows != null && arrows.found()) Draw.rect(arrows, this.x, this.y, this.rotdeg());
+         TextureRegion a = ModeLiquidRouter.this.arrows[this.mode];
+         if (a != null && a.found()) Draw.rect(a, this.x, this.y, this.rotdeg());
       }
 
       @Override

@@ -33,8 +33,11 @@ public class FuelGenerator extends ConsumeGenerator {
    /** centres of the stripes from the sprite centre, sprite pixels (4 = 1 world unit), +y up */
    static final float[] STRIPE_X = {-22.5F, 22.5F, -22.5F, 22.5F};
    static final float[] STRIPE_Y = {22.5F, 22.5F, -22.5F, -22.5F};
-   /** how far (sprite pixels, per axis) a stripe slides into the block */
-   static final float TRAVEL = 5.0F;
+   /**
+    * How far (sprite pixels, per axis) a stripe slides along its slot into the block and back: at rest the window
+    * shows its inner end, slid in by 3 pixels it shows its outer end (checked against the window in the top sprite).
+    */
+   static final float TRAVEL = 3.0F;
    /** how much the fuel hides the tank at most */
    static final float LIQUID_ALPHA = 0.85F;
    /** the window in the body that shows the fuel, world units (sprite pixels 14..49) */
@@ -99,13 +102,7 @@ public class FuelGenerator extends ConsumeGenerator {
       public void draw() {
          FuelGenerator b = FuelGenerator.this;
          Draw.rect(b.bottomRegion, this.x, this.y);
-         // each stripe slides along its slot towards the middle of the block and back, a quarter beat after the last
-         for (int i = 0; i < 4; i++) {
-            float s = (1.0F - Mathf.cos(this.beat / 8.0F - i * Mathf.PI / 2.0F)) / 2.0F;
-            float d = s * TRAVEL / 4.0F;
-            float sx = STRIPE_X[i] / 4.0F, sy = STRIPE_Y[i] / 4.0F;
-            Draw.rect(b.stripeRegions[i], this.x + sx - Math.signum(sx) * d, this.y + sy - Math.signum(sy) * d);
-         }
+         // the fuel lies under the orange stripes: bottom, fuel, stripes, top
          float fill = Mathf.clamp(this.liquids.get(b.fuel) / b.liquidCapacity * 4.0F);
          if (fill > 0.001F) {
             // the moving liquid texture of the vanilla tanks, stretched over the window (36 sprite pixels = 9 units)
@@ -113,6 +110,13 @@ public class FuelGenerator extends ConsumeGenerator {
             Draw.color(b.fuel.color, fill * LIQUID_ALPHA * b.fuel.color.a);
             Draw.rect(frame, this.x, this.y, WINDOW, WINDOW);
             Draw.color();
+         }
+         // each stripe slides along its slot into the block and back, a quarter beat after the last
+         for (int i = 0; i < 4; i++) {
+            float s = (1.0F - Mathf.cos(this.beat / 8.0F - i * Mathf.PI / 2.0F)) / 2.0F;
+            float d = s * TRAVEL / 4.0F;
+            float sx = STRIPE_X[i] / 4.0F, sy = STRIPE_Y[i] / 4.0F;
+            Draw.rect(b.stripeRegions[i], this.x + sx - Math.signum(sx) * d, this.y + sy - Math.signum(sy) * d);
          }
          Draw.rect(b.topRegion, this.x, this.y);
          if (this.warmup > 0.001F) Drawf.light(this.x, this.y, 26.0F, Color.orange, 0.3F * this.warmup);

@@ -16,14 +16,14 @@ import mindustry.world.meta.BuildVisibility;
 
 /**
  * Armageddon ("армагедон"): a 3x3 power turret that fires the alpha ball lightning. The ball flies straight and strikes
- * everything around it on its way, 86 damage a second to each target. Every shot kicks the head back a little and
+ * everything around it on its way, 300 damage a second to each target. Every shot kicks the head back a little and
  * lightning flickers for a moment on the yellow bumps at the front of its two prongs, the same lightning the ball has.
  *
  * Sprites (armagedon.ase): name (the head, pointing up, centred on its pivot), name-base, name-preview (the icon).
  */
 public class ArmageddonTurret extends PowerTurret {
    /** damage a second to each target the ball strikes */
-   static final float DPS = 86.0F;
+   static final float DPS = 300.0F;
    /** how long the lightning on the bumps lasts after a shot, ticks */
    static final float FLASH = 14.0F;
    /** the yellow bumps of the prongs: distance forward from the pivot and to the right, world units (sprite px / 4) */
@@ -42,8 +42,8 @@ public class ArmageddonTurret extends PowerTurret {
       this.health = 2200;
       // 300 power units a second
       this.consumePower(5.0F);
-      // 0.8 shots a second
-      this.reload = 75.0F;
+      // 0.3 shots a second
+      this.reload = 200.0F;
       this.range = 200.0F;
       this.rotateSpeed = 3.0F;
       // a small kick back on every shot
@@ -91,7 +91,10 @@ public class ArmageddonTurret extends PowerTurret {
 
       @Override
       public void draw() {
+         // no shadow under the head (the same trick as the Anomaly Turret: the shadow colour goes transparent)
+         TurretPatch.shadowOff();
          super.draw();
+         TurretPatch.shadowOn();
          // a shot sets the heat to 1 (also on clients): that is when the bumps flash
          if (this.heat - this.lastHeat > 0.5F) this.shotTime = Time.time;
          this.lastHeat = this.heat;
