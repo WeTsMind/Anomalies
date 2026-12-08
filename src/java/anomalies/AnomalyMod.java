@@ -83,8 +83,10 @@ public class AnomalyMod extends Mod {
    public static Block modernUnderflowGate;
    public static Block modernJunction;
    public static Block modernRouter;
+   public static Block modernLiquidRouter;
    public static Block omniNode;
    public static Block minigunTurret;
+   public static Block armageddon;
 
    /** White steam puffs rising from the cryogenic mold while it works. */
    static final Effect moldSteam = new Effect(70.0F, e -> {
@@ -410,10 +412,14 @@ public class AnomalyMod extends Mod {
       modernUnderflowGate = new ModernOverflowGate("modern-underflow-gate", true);
       modernJunction = new ModernJunction("modern-junction");
       modernRouter = new ModernRouter("modern-router");
+      // liquid router with three modes, switched by a right click
+      modernLiquidRouter = new ModeLiquidRouter("modern-liquid-router");
       // omnidirectional power node: beams to the sides and the diagonals
       omniNode = new OmniNode("omni-node");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
       minigunTurret = new MinigunTurret("minigun-turret");
+      // armageddon: 3x3 power turret firing the alpha ball lightning
+      armageddon = new ArmageddonTurret("armageddon");
       TurretMounts.init((MinigunTurret)minigunTurret);
       // created after polcim exists: it is fed with polcim
       projector =new RiftProjector("rift-projector");
