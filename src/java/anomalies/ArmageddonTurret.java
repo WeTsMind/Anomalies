@@ -23,7 +23,7 @@ import mindustry.world.meta.BuildVisibility;
  */
 public class ArmageddonTurret extends PowerTurret {
    /** damage a second to each target the ball strikes */
-   static final float DPS = 300.0F;
+   static final float DPS = 600.0F;
    /** how long the lightning on the bumps lasts after a shot, ticks */
    static final float FLASH = 14.0F;
    /** the yellow bumps of the prongs: distance forward from the pivot and to the right, world units (sprite px / 4) */
