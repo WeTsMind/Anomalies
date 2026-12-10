@@ -398,7 +398,7 @@ public class AnomalyMod extends Mod {
       bigDistillationMachine = new DistillationMachine("big-distillation-machine", syntheticFuel, true);
       // fuel generator (2x2): 7 synthetic fuel/s -> 115 power/s + 25 carbon dioxide/s; blows up when 100 gas fill it
       fuelGenerator = new FuelGenerator("fuel-generator", syntheticFuel, carbonDioxide);
-      // huge fuel generator (3x3): 30 synthetic fuel/s -> 550 power/s + 100 carbon dioxide/s
+      // huge fuel generator (3x3): 30 synthetic fuel/s -> 1200 power/s + 100 carbon dioxide/s
       hugeFuelGenerator = new FuelGenerator("huge-fuel-generator", syntheticFuel, carbonDioxide, true);
       // solar panel (2x2): 50 power units/second in full light (less at night and with the map's solar multiplier);
       // its corner legs lie under other blocks and unfold when it is built

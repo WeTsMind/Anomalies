@@ -30,7 +30,7 @@ import mindustry.world.meta.BuildVisibility;
  * through the window, between the stripes and the body.
  *
  * The huge fuel generator ("огромный топливный генератор", hugegenerator.ase), 3x3: the same, but 30 synthetic fuel a
- * second for 550 power units/second and 100 carbon dioxide a second; eight stripes (four along the sides, four in the
+ * second for 1200 power units/second and 100 carbon dioxide a second; eight stripes (four along the sides, four in the
  * corners) go round one after another.
  */
 public class FuelGenerator extends ConsumeGenerator {
@@ -70,7 +70,7 @@ public class FuelGenerator extends ConsumeGenerator {
             AnomalyMod.quartzGlass, 40, AnomalyMod.ruby, 30, Items.titanium, 60, Items.silicon, 60, AnomalyMod.goldNugget, 50}));
          this.size = 3;
          this.health = 900;
-         this.powerProduction = 550.0F / 60.0F;
+         this.powerProduction = 1200.0F / 60.0F;
          this.consumeLiquid(fuel, 30.0F / 60.0F);
          this.liquidCapacity = 300.0F;
          this.outputLiquid = new LiquidStack(exhaust, 100.0F / 60.0F);
