@@ -36,9 +36,6 @@ public class ArmageddonTurret extends PowerTurret {
 
    public ArmageddonTurret(String name) {
       super(name);
-      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
-      this.outlineIcon = false;
-      this.outlineRadius = 0;
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{
          AnomalyMod.goldNugget, 100, Items.silicon, 75, Items.graphite, 120, Items.tungsten, 50, AnomalyMod.polcim, 100}));
       this.size = 3;

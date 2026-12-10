@@ -153,7 +153,7 @@ public class ArUxUnit extends UnitType {
       // 3) shockers under the hull: short yellow lightning (3 tiles), a small jerk back after the shot
       Weapon shocker = new Weapon("anomalies-arux-shocker");
       shocker.x = 2.875F; // the prongs at the front edge of the hull (new arux.ase)
-      shocker.y = 7.25F;
+      shocker.y = 7.625F;
       shocker.shootY = 2.5F;
       shocker.mirror = true;
       shocker.alternate = false; // both shockers fire together

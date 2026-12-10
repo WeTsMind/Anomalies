@@ -41,11 +41,9 @@ public class FlingerTurret extends ItemTurret {
 
    public FlingerTurret(String name) {
       super(name);
-      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
-      this.outlineIcon = false;
-      this.outlineRadius = 0;
       this.size = 1; // the base is 32x32 (one block), the head overhangs it a little, like the Duo
       this.health = 160;
+      this.outlineIcon = false; // no dark outline generated around the head; the sprite is drawn as it is
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 30}));
       this.reload = 51.0F; // 0.85 s
       this.range = 152.0F; // 19 blocks

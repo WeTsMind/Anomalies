@@ -43,11 +43,9 @@ public class DestroyerTurret extends ItemTurret {
 
    public DestroyerTurret(String name) {
       super(name);
-      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
-      this.outlineIcon = false;
-      this.outlineRadius = 0;
       this.size = 2;
       this.health = 900;
+      this.outlineIcon = false; // the sprites have their own outline
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20}));
       this.reload = 33.0F; // 0.55 s
       this.range = 144.0F; // 18 blocks

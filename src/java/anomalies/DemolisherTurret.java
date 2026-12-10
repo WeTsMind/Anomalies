@@ -36,9 +36,6 @@ public class DemolisherTurret extends ItemTurret {
 
    public DemolisherTurret(String name) {
       super(name);
-      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
-      this.outlineIcon = false;
-      this.outlineRadius = 0;
       this.size = 2;
       this.health = 700;
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.tratat, 30, Items.silicon, 100, Items.titanium, 60}));

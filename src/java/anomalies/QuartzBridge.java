@@ -299,10 +299,13 @@ public class QuartzBridge extends ItemBridge {
       @Override
       public void draw() {
          Draw.rect(QuartzBridge.this.baseRegion, this.x, this.y);
-         this.drawMiddle();
          // the ring (layer 2) lies over the bridge strip, on both ends (every bridge draws its own ring);
          // under a turret standing on the bridge it goes down with the strip
-         Draw.z(this.hidden(this.x, this.y, null) ? LOW + 0.05F : HIGH + 0.1F);
+         float ringZ = this.hidden(this.x, this.y, null) ? LOW + 0.05F : HIGH + 0.1F;
+         // the middle (the liquid of the bridge conduit) is over the strip and its arrows too, just under the ring
+         Draw.z(ringZ - 0.02F);
+         this.drawMiddle();
+         Draw.z(ringZ);
          Draw.rect(QuartzBridge.this.topRegion, this.x, this.y);
          Draw.z(Layer.block);
          Tile other = Vars.world.tile(this.link);
