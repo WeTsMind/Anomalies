@@ -28,11 +28,19 @@ import mindustry.world.meta.BuildVisibility;
  * (top-left, top-right, bottom-left, bottom-right), name-top the body with its window and slots. While it works the
  * stripes slide from the front of their slots into the block and back, one after another; the fuel in the tank shows
  * through the window, between the stripes and the body.
+ *
+ * The huge fuel generator ("огромный топливный генератор", hugegenerator.ase), 3x3: the same, but 30 synthetic fuel a
+ * second for 550 power units/second and 100 carbon dioxide a second; eight stripes (four along the sides, four in the
+ * corners) go round one after another.
  */
 public class FuelGenerator extends ConsumeGenerator {
    /** centres of the stripes from the sprite centre, sprite pixels (4 = 1 world unit), +y up */
    static final float[] STRIPE_X = {-22.5F, 22.5F, -22.5F, 22.5F};
    static final float[] STRIPE_Y = {22.5F, 22.5F, -22.5F, -22.5F};
+   /** the huge one: stripes in the order they go round (clockwise from the top), sprite indexes and centres */
+   static final int[] HUGE_ORDER = {0, 2, 4, 7, 5, 6, 3, 1};
+   static final float[] HUGE_X = {0.0F, -30.0F, 30.0F, -33.0F, 33.0F, 0.0F, -30.0F, 30.0F};
+   static final float[] HUGE_Y = {33.0F, 30.0F, 30.0F, 0.0F, 0.0F, -33.0F, -30.0F, -30.0F};
    /**
     * How far (sprite pixels, per axis) a stripe slides along its slot into the block and back: at rest the window
     * shows its inner end, slid in by 3 pixels it shows its outer end (checked against the window in the top sprite).
@@ -40,34 +48,59 @@ public class FuelGenerator extends ConsumeGenerator {
    static final float TRAVEL = 3.0F;
    /** how much the fuel hides the tank at most */
    static final float LIQUID_ALPHA = 0.85F;
-   /** the window in the body that shows the fuel, world units (sprite pixels 14..49) */
-   static final float WINDOW = 9.0F;
 
    public final Liquid fuel;
+   public final boolean huge;
+   /** the window in the body that shows the fuel, world units (small: sprite pixels 14..49; huge: 28..67) */
+   public float window = 9.0F;
+   public float[] stripeX = STRIPE_X, stripeY = STRIPE_Y;
    public TextureRegion bottomRegion, topRegion;
-   public TextureRegion[] stripeRegions = new TextureRegion[4];
+   public TextureRegion[] stripeRegions;
 
    public FuelGenerator(String name, Liquid fuel, Liquid exhaust) {
+      this(name, fuel, exhaust, false);
+   }
+
+   public FuelGenerator(String name, Liquid fuel, Liquid exhaust, boolean huge) {
       super(name);
       this.fuel = fuel;
-      this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{
-         AnomalyMod.quartzGlass, 30, Items.silicon, 30, Items.lead, 30, Items.copper, 20}));
-      this.size = 2;
-      this.health = 400;
-      this.powerProduction = 430.0F / 60.0F;
-      this.consumeLiquid(fuel, 7.0F / 60.0F);
+      this.huge = huge;
+      if (huge) {
+         this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{
+            AnomalyMod.quartzGlass, 40, AnomalyMod.ruby, 30, Items.titanium, 60, Items.silicon, 60, AnomalyMod.goldNugget, 50}));
+         this.size = 3;
+         this.health = 900;
+         this.powerProduction = 550.0F / 60.0F;
+         this.consumeLiquid(fuel, 30.0F / 60.0F);
+         this.liquidCapacity = 300.0F;
+         this.outputLiquid = new LiquidStack(exhaust, 100.0F / 60.0F);
+         this.explosionRadius = 6;
+         this.explosionDamage = 700;
+         this.explodeEffect = PressureBurst.of(6 * 8.0F);
+         this.window = 10.0F;
+         this.stripeX = HUGE_X;
+         this.stripeY = HUGE_Y;
+      } else {
+         this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{
+            AnomalyMod.quartzGlass, 30, Items.silicon, 30, Items.lead, 30, Items.copper, 20}));
+         this.size = 2;
+         this.health = 400;
+         this.powerProduction = 430.0F / 60.0F;
+         this.consumeLiquid(fuel, 7.0F / 60.0F);
+         this.liquidCapacity = 100.0F;
+         this.outputLiquid = new LiquidStack(exhaust, 25.0F / 60.0F);
+         this.explosionRadius = 4;
+         this.explosionDamage = 350;
+         // a pressure burst of the gas, not a reactor blast
+         this.explodeEffect = PressureBurst.of(4 * 8.0F);
+      }
+      this.stripeRegions = new TextureRegion[this.stripeX.length];
       this.hasLiquids = true;
       this.outputsLiquid = true;
-      this.liquidCapacity = 100.0F;
-      this.outputLiquid = new LiquidStack(exhaust, 25.0F / 60.0F);
       // the gas has nowhere to go and fills it up: it blows up
       this.explodeOnFull = true;
-      this.explosionRadius = 4;
-      this.explosionDamage = 350;
       this.explosionShake = 4.0F;
       this.explosionShakeDuration = 12.0F;
-      // a pressure burst of the gas, not a reactor blast
-      this.explodeEffect = PressureBurst.of(4 * 8.0F);
       this.warmupSpeed = 1.0F / 60.0F;
       this.generateEffect = Fx.none;
       this.ambientSound = Sounds.loopMachine;
@@ -80,7 +113,7 @@ public class FuelGenerator extends ConsumeGenerator {
       super.load();
       this.bottomRegion = Core.atlas.find(this.name + "-bottom");
       this.topRegion = Core.atlas.find(this.name + "-top");
-      for (int i = 0; i < 4; i++) this.stripeRegions[i] = Core.atlas.find(this.name + "-stripe" + i);
+      for (int i = 0; i < this.stripeRegions.length; i++) this.stripeRegions[i] = Core.atlas.find(this.name + "-stripe" + i);
    }
 
    @Override
@@ -105,21 +138,23 @@ public class FuelGenerator extends ConsumeGenerator {
          // the fuel lies under the orange stripes: bottom, fuel, stripes, top
          float fill = Mathf.clamp(this.liquids.get(b.fuel) / b.liquidCapacity * 4.0F);
          if (fill > 0.001F) {
-            // the moving liquid texture of the vanilla tanks, stretched over the window (36 sprite pixels = 9 units)
+            // the moving liquid texture of the vanilla tanks, stretched over the window
             TextureRegion frame = Vars.renderer.getFluidFrames()[0][Liquids.water.getAnimationFrame()];
             Draw.color(b.fuel.color, fill * LIQUID_ALPHA * b.fuel.color.a);
-            Draw.rect(frame, this.x, this.y, WINDOW, WINDOW);
+            Draw.rect(frame, this.x, this.y, b.window, b.window);
             Draw.color();
          }
-         // each stripe slides along its slot into the block and back, a quarter beat after the last
-         for (int i = 0; i < 4; i++) {
-            float s = (1.0F - Mathf.cos(this.beat / 8.0F - i * Mathf.PI / 2.0F)) / 2.0F;
+         // each stripe slides along its slot into the block and back, one after another
+         int n = b.stripeRegions.length;
+         for (int k = 0; k < n; k++) {
+            int i = b.huge ? HUGE_ORDER[k] : k;
+            float s = (1.0F - Mathf.cos(this.beat / 8.0F - k * Mathf.PI * 2.0F / n)) / 2.0F;
             float d = s * TRAVEL / 4.0F;
-            float sx = STRIPE_X[i] / 4.0F, sy = STRIPE_Y[i] / 4.0F;
+            float sx = b.stripeX[i] / 4.0F, sy = b.stripeY[i] / 4.0F;
             Draw.rect(b.stripeRegions[i], this.x + sx - Math.signum(sx) * d, this.y + sy - Math.signum(sy) * d);
          }
          Draw.rect(b.topRegion, this.x, this.y);
-         if (this.warmup > 0.001F) Drawf.light(this.x, this.y, 26.0F, Color.orange, 0.3F * this.warmup);
+         if (this.warmup > 0.001F) Drawf.light(this.x, this.y, b.huge ? 38.0F : 26.0F, Color.orange, 0.3F * this.warmup);
          Draw.reset();
       }
    }

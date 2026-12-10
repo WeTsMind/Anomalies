@@ -75,6 +75,8 @@ public class AnomalyMod extends Mod {
    public static Liquid syntheticFuel;
    public static Liquid carbonDioxide;
    public static Block distillationMachine;
+   public static Block bigDistillationMachine;
+   public static Block hugeFuelGenerator;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -392,8 +394,12 @@ public class AnomalyMod extends Mod {
       // distillation machine (2x2): 2 chondrite + 10 water/s + 35 power/s -> 10 synthetic fuel/s; the tank fills with water,
       // turns the fuel's colour while it works, and the impeller under the liquid turns
       distillationMachine = new DistillationMachine("distillation-machine", syntheticFuel);
+      // big distillation machine (3x3): 10 chondrite + 20 water/s + 5 slag/s + 100 power/s -> 40 synthetic fuel/s
+      bigDistillationMachine = new DistillationMachine("big-distillation-machine", syntheticFuel, true);
       // fuel generator (2x2): 7 synthetic fuel/s -> 115 power/s + 25 carbon dioxide/s; blows up when 100 gas fill it
       fuelGenerator = new FuelGenerator("fuel-generator", syntheticFuel, carbonDioxide);
+      // huge fuel generator (3x3): 30 synthetic fuel/s -> 550 power/s + 100 carbon dioxide/s
+      hugeFuelGenerator = new FuelGenerator("huge-fuel-generator", syntheticFuel, carbonDioxide, true);
       // solar panel (2x2): 50 power units/second in full light (less at night and with the map's solar multiplier);
       // its corner legs lie under other blocks and unfold when it is built
       solarPanel = new LargeSolarPanel("solar-panel", false) {{
