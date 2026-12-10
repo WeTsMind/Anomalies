@@ -19,7 +19,7 @@ import mindustry.world.meta.BuildVisibility;
 
 /**
  * Destroyer: a 2x2 item turret fed with copper, graphite or silicon; fires from both slits of the barrel at once every 0.55 s,
- * range 10 blocks. Sprites are cut from destroyer.ase, all on a 128x128 canvas (4 px = 1 world unit) whose centre is the
+ * range 18 blocks. Sprites are cut from destroyer.ase, all on a 128x128 canvas (4 px = 1 world unit) whose centre is the
  * rotation centre; the base is base002.png (the same as the Demolisher's):
  * - destroyer.png the head (body); destroyer-barrel.png the barrel with its two slits, under the head;
  * - destroyer-gear.png the two small front gears beside the barrel (under it): they spin at every shot;
@@ -43,12 +43,14 @@ public class DestroyerTurret extends ItemTurret {
 
    public DestroyerTurret(String name) {
       super(name);
+      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
+      this.outlineIcon = false;
+      this.outlineRadius = 0;
       this.size = 2;
       this.health = 900;
-      this.outlineIcon = false; // the sprites have their own outline
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20}));
       this.reload = 33.0F; // 0.55 s
-      this.range = 80.0F; // 10 blocks
+      this.range = 144.0F; // 18 blocks
       this.rotateSpeed = 5.0F;
       this.recoil = 1.25F; // a small kick of the whole head
       this.recoilTime = 16.0F;
@@ -80,7 +82,7 @@ public class DestroyerTurret extends ItemTurret {
       BasicBulletType b = new BasicBulletType(speed, damage);
       b.width = 8.0F;
       b.height = 11.0F;
-      b.lifetime = 86.0F / speed;
+      b.lifetime = 150.0F / speed;
       b.frontColor = front;
       b.backColor = back;
       b.hitColor = back;

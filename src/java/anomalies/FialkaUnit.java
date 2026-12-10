@@ -98,7 +98,8 @@ public class FialkaUnit extends UnitType {
       this.flying = false;
       this.hovering = true;
       this.canDrown = false;
-      this.health = 1300.0F;
+      // 1300 + 800 bonus of the Fialka branch (the bonus doubles with every tier: +200, +400, +800)
+      this.health = 2100.0F;
       this.armor = 5.0F;
       this.speed = 10.0F * 8.0F / 60.0F; // 10 tiles per second
       this.hitSize = 20.0F;

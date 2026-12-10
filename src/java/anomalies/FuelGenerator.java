@@ -20,7 +20,7 @@ import mindustry.world.blocks.power.ConsumeGenerator;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Fuel generator ("топливный генератор"), 2x2: burns 7 synthetic fuel a second for 115 power units/second and gives off
+ * Fuel generator ("топливный генератор"), 2x2: burns 7 synthetic fuel a second for 430 power units/second and gives off
  * 25 carbon dioxide a second. It holds up to 100 units of carbon dioxide: when that fills up (nothing takes the gas
  * away) it explodes.
  *
@@ -54,7 +54,7 @@ public class FuelGenerator extends ConsumeGenerator {
          AnomalyMod.quartzGlass, 30, Items.silicon, 30, Items.lead, 30, Items.copper, 20}));
       this.size = 2;
       this.health = 400;
-      this.powerProduction = 115.0F / 60.0F;
+      this.powerProduction = 430.0F / 60.0F;
       this.consumeLiquid(fuel, 7.0F / 60.0F);
       this.hasLiquids = true;
       this.outputsLiquid = true;

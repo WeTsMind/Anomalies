@@ -18,7 +18,7 @@ import mindustry.world.blocks.power.ConsumeGenerator;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Impact generator, a 2x1 block: burns 1 carbonaceous chondrite a second and makes 60 power units/second, giving off 10 carbon dioxide a second. While it works the three orange strikers (sprite layer 2)
+ * Impact generator, a 2x1 block: burns 1 carbonaceous chondrite a second and makes 86 power units/second, giving off 10 carbon dioxide a second. While it works the three orange strikers (sprite layer 2)
  * move back and forth along their slots, between the back (layer 3) and the body (layer 1), each a third of a beat apart.
  *
  * Like the other non-square blocks: the generator itself is one tile and the second tile is a hidden part (MultiPart).
@@ -49,7 +49,7 @@ public class ImpactGenerator extends ConsumeGenerator {
       this.rotate = true;
       this.rotateDraw = false;
       this.drawArrow = false;
-      this.powerProduction = 60.0F / 60.0F;
+      this.powerProduction = 86.0F / 60.0F;
       // one chondrite lasts a second
       this.consumeItem(AnomalyMod.chondrite);
       this.itemDuration = 60.0F;

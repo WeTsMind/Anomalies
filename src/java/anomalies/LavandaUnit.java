@@ -34,7 +34,8 @@ public class LavandaUnit extends UnitType {
       this.flying = false;
       this.hovering = true; // levitates over the ground (and over deep water) without drowning
       this.canDrown = false;
-      this.health = 200.0F;
+      // 200 + 200 bonus of the Fialka branch (the bonus doubles with every tier: +200, +400, +800)
+      this.health = 400.0F;
       this.armor = 2.0F;
       this.speed = 1.0F;
       this.hitSize = 14.0F;

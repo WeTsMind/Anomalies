@@ -25,13 +25,13 @@ import mindustry.world.blocks.defense.turrets.Turret;
 
 /**
  * Arux: upgrade of Alloy in the Multiplicative Reconstructor.
- * Sprites are cut from one 256x256 canvas (4 px = 1 world unit); the unit centre is the centre of arux.png.
+ * Sprites are cut from one 160x160 canvas (arux.ase, 4 px = 1 world unit); the unit centre is the centre of arux.png.
  * - the yellow laser (the Sublimate flame in yellow) comes out of the slit in the middle of the hull,
  * - the cannon sits in the slit and turns towards the target, it fires the regular ball lightning,
  *   its white rear part is painted in the team colour and turns together with the cannon,
  * - two shockers under the hull: a short yellow lightning strike like the ball lightning one (3 tiles), they jerk back a little after every shot,
  * - six legs (three per side), every leg is three sprites lying on top of each other:
- *   foot (bottom), knee part over the foot, upper part over the knee part, the hull over everything.
+ *   foot (bottom), upper part (hub) over the foot, the middle part over the hub, the hull over everything.
  */
 public class ArUxUnit extends UnitType {
    /** cannon centre, world units from the unit centre (forward = +y) */
@@ -41,6 +41,8 @@ public class ArUxUnit extends UnitType {
    static final Color yellow = Color.valueOf("ffd21f");
    /** centre of the leg hub, distance from the hip along the leg */
    static final float HUB_ARC = 3.0F;
+   /** the middle part starts this far in front of the hub centre (4.5 px in arux.ase) */
+   static final float MID_START = 1.125F;
    TextureRegion cannonTeam;
    TextureRegion hubRegion;
    TextureRegion midRegion;
@@ -134,7 +136,7 @@ public class ArUxUnit extends UnitType {
       };
       cannon.x = 0.0F;
       cannon.y = CANNON_Y;
-      cannon.shootY = 5.75F; // half of the sprite length
+      cannon.shootY = 5.0F; // half of the cannon length (39 px)
       cannon.mirror = false;
       cannon.rotate = true;
       cannon.rotateSpeed = 8.0F;
@@ -150,8 +152,8 @@ public class ArUxUnit extends UnitType {
 
       // 3) shockers under the hull: short yellow lightning (3 tiles), a small jerk back after the shot
       Weapon shocker = new Weapon("anomalies-arux-shocker");
-      shocker.x = 5.5F;
-      shocker.y = 5.25F;
+      shocker.x = 2.875F; // the prongs at the front edge of the hull (new arux.ase)
+      shocker.y = 7.25F;
       shocker.shootY = 2.5F;
       shocker.mirror = true;
       shocker.alternate = false; // both shockers fire together
@@ -287,14 +289,15 @@ public class ArUxUnit extends UnitType {
             py = jy + Angles.trnsy(a, HUB_ARC - l1);
          }
          float zi = z - 0.009F + 0.0006F * i;
-         // middle part: from the centre of the hub (under it) to the foot
-         float len = Mathf.dst(px, py, fx, fy);
-         float ang = Angles.angle(px, py, fx, fy);
+         // first part: the hub
          Draw.z(zi);
-         Draw.rect(this.midRegion, (px + fx) * 0.5F, (py + fy) * 0.5F, Math.max(len, 1.0F), this.midRegion.height * Draw.scl, ang);
-         // first part: the hub over it
-         Draw.z(zi + 0.0003F);
          Draw.rect(this.hubRegion, px, py, this.hubRegion.width * Draw.scl, this.hubRegion.height * Draw.scl, a);
+         // middle part over the hub (as in arux.ase): from just in front of the hub centre to the foot
+         float ang = Angles.angle(px, py, fx, fy);
+         float sx = px + Angles.trnsx(ang, MID_START), sy = py + Angles.trnsy(ang, MID_START);
+         float len = Mathf.dst(sx, sy, fx, fy);
+         Draw.z(zi + 0.0003F);
+         Draw.rect(this.midRegion, (sx + fx) * 0.5F, (sy + fy) * 0.5F, Math.max(len, 1.0F), this.midRegion.height * Draw.scl, ang);
       }
       Draw.reset();
    }

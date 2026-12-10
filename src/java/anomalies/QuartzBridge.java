@@ -292,9 +292,14 @@ public class QuartzBridge extends ItemBridge {
          Draw.color();
       }
 
+      /** what lies between the base and the ring (nothing here; the liquid bridge shows its liquid there) */
+      protected void drawMiddle() {
+      }
+
       @Override
       public void draw() {
          Draw.rect(QuartzBridge.this.baseRegion, this.x, this.y);
+         this.drawMiddle();
          // the ring (layer 2) lies over the bridge strip, on both ends (every bridge draws its own ring);
          // under a turret standing on the bridge it goes down with the strip
          Draw.z(this.hidden(this.x, this.y, null) ? LOW + 0.05F : HIGH + 0.1F);

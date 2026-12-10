@@ -17,7 +17,7 @@ import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Flinger: a cheap 1x1 item turret (30 copper) fed with copper, scrap or graphite; fires every 0.85 s, range 7 blocks.
+ * Flinger: a cheap 1x1 item turret (30 copper) fed with copper, scrap or graphite; fires every 0.85 s, range 19 blocks.
  * Sprites are cut from flinger.ase, all on a 64x64 canvas (4 px = 1 world unit) whose centre is the rotation centre:
  * - flinger-base.png the base; flinger.png the head (does not move);
  * - flinger-barrel.png the barrel, drawn under the head, kicks back a little at every shot;
@@ -41,12 +41,14 @@ public class FlingerTurret extends ItemTurret {
 
    public FlingerTurret(String name) {
       super(name);
+      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
+      this.outlineIcon = false;
+      this.outlineRadius = 0;
       this.size = 1; // the base is 32x32 (one block), the head overhangs it a little, like the Duo
       this.health = 160;
-      this.outlineIcon = false; // no dark outline generated around the head; the sprite is drawn as it is
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 30}));
       this.reload = 51.0F; // 0.85 s
-      this.range = 56.0F; // 7 blocks
+      this.range = 152.0F; // 19 blocks
       this.rotateSpeed = 8.0F;
       this.recoil = 0.0F; // the head stays in place, only the barrel kicks back
       this.shootY = 6.0F; // the tip of the barrel
@@ -58,7 +60,7 @@ public class FlingerTurret extends ItemTurret {
       this.maxAmmo = 30;
 
       this.ammo(new Object[]{
-         Items.copper, shot(8.0F, 2.6F, Color.valueOf("f9a27a"), Color.valueOf("d99d73")),
+         Items.copper, shot(10.0F, 2.6F, Color.valueOf("f9a27a"), Color.valueOf("d99d73")),
          Items.scrap, scrapShot(),
          Items.graphite, graphiteShot()
       });
@@ -70,7 +72,7 @@ public class FlingerTurret extends ItemTurret {
       BasicBulletType b = new BasicBulletType(speed, damage);
       b.width = 7.0F;
       b.height = 9.0F;
-      b.lifetime = 60.0F / speed;
+      b.lifetime = 156.0F / speed;
       b.frontColor = front;
       b.backColor = back;
       b.hitColor = back;

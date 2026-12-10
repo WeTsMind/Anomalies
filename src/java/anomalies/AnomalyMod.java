@@ -84,6 +84,11 @@ public class AnomalyMod extends Mod {
    public static Block modernJunction;
    public static Block modernRouter;
    public static Block modernLiquidRouter;
+   public static Block quartzConduit;
+   public static Block quartzLiquidBridge;
+   public static Block modernLiquidTank;
+   public static Block modernUnloader;
+   public static Block modernCistern;
    public static Block omniNode;
    public static Block minigunTurret;
    public static Block armageddon;
@@ -398,11 +403,11 @@ public class AnomalyMod extends Mod {
          this.legX = new float[]{-27.0F, 27.0F, -27.0F, 27.0F};
          this.legY = new float[]{27.0F, 27.0F, -27.0F, -27.0F};
       }};
-      // large portable solar panel (4x2): 96 power units/second in full light
+      // large portable solar panel (4x2): 160 power units/second in full light
       largeSolarPanel = new LargeSolarPanel("large-solar-panel", true) {{
          this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.gold, 20, Items.silicon, 50, AnomalyMod.quartzGlass, 25}));
          this.health = 400;
-         this.powerProduction = 96.0F / 60.0F;
+         this.powerProduction = 160.0F / 60.0F;
          this.legX = new float[]{-59.0F, 59.0F, -59.0F, 59.0F};
          this.legY = new float[]{27.0F, 27.0F, -27.0F, -27.0F};
       }};
@@ -412,8 +417,18 @@ public class AnomalyMod extends Mod {
       modernUnderflowGate = new ModernOverflowGate("modern-underflow-gate", true);
       modernJunction = new ModernJunction("modern-junction");
       modernRouter = new ModernRouter("modern-router");
+      // modernised unloader: the vanilla unloader for 5 lead
+      modernUnloader = new ModernUnloader("modern-unloader");
       // liquid router with three modes, switched by a right click
       modernLiquidRouter = new ModeLiquidRouter("modern-liquid-router");
+      // quartz conduit: a plain conduit for 1 quartz glass
+      quartzConduit = new QuartzConduit("quartz-conduit");
+      // quartz bridge conduit: the quartz bridge conveyor for liquids (any angle, 6 tiles)
+      quartzLiquidBridge = new QuartzLiquidBridge("quartz-bridge-conduit");
+      // modernised liquid tank: 2x2, 800 units
+      modernLiquidTank = new ModernLiquidTank("modern-liquid-tank");
+      // modernised cistern: 3x3, 2000 units
+      modernCistern = new ModernLiquidTank("modern-cistern", 3, 2000.0F, 1000, 8.0F, 100, 30);
       // omnidirectional power node: beams to the sides and the diagonals
       omniNode = new OmniNode("omni-node");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)

@@ -57,6 +57,9 @@ public class MinigunTurret extends ItemTurret {
 
    public MinigunTurret(String name) {
       super(name);
+      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
+      this.outlineIcon = false;
+      this.outlineRadius = 0;
       this.requirements(Category.turret, BuildVisibility.shown,
             ItemStack.with(Items.tungsten, 270, AnomalyMod.gold, 200, Items.silicon, 170, Items.lead, 180));
       this.size = 3;

@@ -60,7 +60,8 @@ public class GvozdikaUnit extends UnitType {
       this.flying = false;
       this.hovering = true;
       this.canDrown = false;
-      this.health = 550.0F;
+      // 550 + 400 bonus of the Fialka branch (the bonus doubles with every tier: +200, +400, +800)
+      this.health = 950.0F;
       this.armor = 4.0F;
       this.speed = 0.85F;
       this.hitSize = 15.0F;

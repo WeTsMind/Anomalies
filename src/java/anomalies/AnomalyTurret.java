@@ -38,6 +38,9 @@ public class AnomalyTurret extends PowerTurret {
 
    public AnomalyTurret(String var1) {
       super(var1);
+      // the Mindustry outline (3 px) is drawn into the sprites: the game must not add its own on top
+      this.outlineIcon = false;
+      this.outlineRadius = 0;
       this.size = 2;
       this.health = 900;
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.silicon, 120, Items.titanium, 80, Items.graphite, 60}));
