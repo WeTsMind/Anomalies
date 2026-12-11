@@ -77,6 +77,8 @@ public class AnomalyMod extends Mod {
    public static Block distillationMachine;
    public static Block bigDistillationMachine;
    public static Block hugeFuelGenerator;
+   public static Item potato;
+   public static Block potatoFarm;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -383,6 +385,10 @@ public class AnomalyMod extends Mod {
          this.temperature = 0.5F;
       }};
       impactGenerator = new ImpactGenerator("impact-generator");
+      // potato: grown in the garden bed; icon potato.png (potato.ase)
+      potato = new Item("potato", Color.valueOf("b5734d"));
+      // garden bed (2x2): 20 carbon dioxide/s + 80 power/s -> 5 potatoes every 10 seconds, the potatoes grow with the timer
+      potatoFarm = new PotatoFarm("potato-farm", potato, carbonDioxide);
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
          this.flammability = 1.6F;
