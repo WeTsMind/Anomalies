@@ -63,7 +63,7 @@ public class DistillationMachine extends GenericCrafter {
          this.health = 700;
          this.itemCapacity = 30;
          this.liquidCapacity = 120.0F;
-         this.windowPx = 42.0F;
+         this.windowPx = 46.0F; // the window in the top sprite: pixels 25..70
          this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.chondrite, 10}));
          this.consumeLiquids(LiquidStack.with(new Object[]{Liquids.water, 20.0F / 60.0F, Liquids.slag, 5.0F / 60.0F}));
          this.hasPower = true;

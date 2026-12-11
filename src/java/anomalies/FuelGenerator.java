@@ -46,6 +46,13 @@ public class FuelGenerator extends ConsumeGenerator {
     * shows its inner end, slid in by 3 pixels it shows its outer end (checked against the window in the top sprite).
     */
    static final float TRAVEL = 3.0F;
+   /**
+    * The huge one: the stroke along the slot, sprite pixels per axis: a quarter of the slot (side slots are 19 px long,
+    * the corner ones 14 diagonal steps), chosen by the user. The part of a stripe that goes in under the body is cut off, so it never shows in
+    * the fuel window; the outer end of the slot empties.
+    */
+   static final int HUGE_TRAVEL_SIDE = 5, HUGE_TRAVEL_CORNER = 4;
+   static final TextureRegion cut = new TextureRegion();
    /** how much the fuel hides the tank at most */
    static final float LIQUID_ALPHA = 0.85F;
 
@@ -149,9 +156,28 @@ public class FuelGenerator extends ConsumeGenerator {
          for (int k = 0; k < n; k++) {
             int i = b.huge ? HUGE_ORDER[k] : k;
             float s = (1.0F - Mathf.cos(this.beat / 8.0F - k * Mathf.PI * 2.0F / n)) / 2.0F;
-            float d = s * TRAVEL / 4.0F;
             float sx = b.stripeX[i] / 4.0F, sy = b.stripeY[i] / 4.0F;
-            Draw.rect(b.stripeRegions[i], this.x + sx - Math.signum(sx) * d, this.y + sy - Math.signum(sy) * d);
+            if (b.huge) {
+               // swings from the rest position in by the stroke, back, out by the stroke and back: q > 0 in, q < 0 out.
+               // The pixels that would leave the stripe's box (its inner end going in, its outer end going out) are cut off
+               TextureRegion r = b.stripeRegions[i];
+               float wave = Mathf.sin(this.beat / 8.0F - k * Mathf.PI * 2.0F / n);
+               int q = Math.round(wave * (sx == 0.0F || sy == 0.0F ? HUGE_TRAVEL_SIDE : HUGE_TRAVEL_CORNER));
+               int p = Math.abs(q);
+               int w = r.width, h = r.height;
+               // the cut side: going in, the inner side (towards the centre); going out, the outer side
+               boolean cutLeft = q > 0 ? sx > 0.0F : sx < 0.0F;
+               boolean cutTop = q > 0 ? sy < 0.0F : sy > 0.0F;
+               int cx = sx != 0.0F && cutLeft ? p : 0, cw = sx != 0.0F ? w - p : w;
+               int cy = sy != 0.0F && cutTop ? p : 0, ch = sy != 0.0F ? h - p : h;
+               if (cw <= 0 || ch <= 0) continue;
+               cut.set(r, cx, cy, cw, ch);
+               float half = q / 2.0F / 4.0F;
+               Draw.rect(cut, this.x + sx - Math.signum(sx) * half, this.y + sy - Math.signum(sy) * half, cw / 4.0F, ch / 4.0F);
+            } else {
+               float d = s * TRAVEL / 4.0F;
+               Draw.rect(b.stripeRegions[i], this.x + sx - Math.signum(sx) * d, this.y + sy - Math.signum(sy) * d);
+            }
          }
          Draw.rect(b.topRegion, this.x, this.y);
          if (this.warmup > 0.001F) Drawf.light(this.x, this.y, b.huge ? 38.0F : 26.0F, Color.orange, 0.3F * this.warmup);
