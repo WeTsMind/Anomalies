@@ -25,8 +25,8 @@ import mindustry.world.meta.BuildVisibility;
  * bubbles rise and pop in it; the glass glints of the body stay on top.
  */
 public class Bioreactor extends ConsumeGenerator {
-   /** the gap in the body, world units from the centre (sprite pixels 24.7..35.1) */
-   static final float RING_IN = 6.4F, RING_OUT = 8.6F;
+   /** the gap in the body, world units from the centre (sprite pixels 21.2..35.1) */
+   static final float RING_IN = 5.5F, RING_OUT = 8.6F;
    static final int BUBBLES = 9;
    /** frames a bubble lives */
    static final float BUBBLE_LIFE = 50.0F;

@@ -65,6 +65,7 @@ public class AnomalyMod extends Mod {
    public static Block autoImpactDrill;
    public static Block laserQuarry;
    public static Block stash;
+   public static Block cache;
    public static Block geothermalPlant;
    public static Block quartzBridge;
    public static Block cryoMixer;
@@ -80,6 +81,7 @@ public class AnomalyMod extends Mod {
    public static Item potato;
    public static Block potatoFarm;
    public static Block bioreactor;
+   public static Block exhaustPipe;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -346,6 +348,28 @@ public class AnomalyMod extends Mod {
             };
          }
       };
+      // cache ("схрон", scron.ase): a 3x3 storage for 1500 items (each kind), like the vanilla vault
+      cache = new mindustry.world.blocks.storage.StorageBlock("cache") {
+         {
+            this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{Items.titanium, 50, AnomalyMod.goldNugget, 20}));
+            this.size = 3;
+            this.health = 900;
+            this.itemCapacity = 1500;
+            this.scaledHealth = 55.0F;
+            // the frame layer (cache-team) is tinted with the team colour, its shading kept
+            this.buildType = () -> new StorageBuild() {
+               @Override
+               public void draw() {
+                  Draw.rect(this.block.region, this.x, this.y);
+                  if (this.block.teamRegion != null && this.block.teamRegion.found()) {
+                     Draw.color(this.team.color);
+                     Draw.rect(this.block.teamRegion, this.x, this.y);
+                     Draw.color();
+                  }
+               }
+            };
+         }
+      };
       // geothermal power plant: power by the heat of the floor (like the thermal generator), 110/s at 100%;
       // created after quartz exists: its cost uses it
       geothermalPlant = new GeothermalPlant("geothermal-plant");
@@ -392,6 +416,8 @@ public class AnomalyMod extends Mod {
       potatoFarm = new PotatoFarm("potato-farm", potato, carbonDioxide);
       // bioreactor (3x3): 10 potatoes every 3 seconds -> 1200 power/s, green liquid swirls and bubbles in the ring
       bioreactor = new Bioreactor("bioreactor", potato);
+      // exhaust pipe (1x1): only throws liquids and gases out, never passes them on; rate 1..10 set by clicking it
+      exhaustPipe = new ExhaustPipe("exhaust-pipe");
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
          this.flammability = 1.6F;
