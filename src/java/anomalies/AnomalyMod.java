@@ -83,6 +83,7 @@ public class AnomalyMod extends Mod {
    public static Block bioreactor;
    public static Block exhaustPipe;
    public static Block anomalyShield;
+   public static Block windGust;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -421,6 +422,8 @@ public class AnomalyMod extends Mod {
       exhaustPipe = new ExhaustPipe("exhaust-pipe");
       // anomalous shield (2x2): a round purple force field, radius 8 blocks, 600 health, 80/s regen, back 30 s after breaking
       anomalyShield = new AnomalyShield("anomaly-shield");
+      // wind gust: an invisible wall overlay for the map editor (like a wall ore); blows units away in 4 directions, 4 blocks
+      windGust = new WindGust("wind-gust");
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
          this.flammability = 1.6F;
@@ -511,6 +514,7 @@ public class AnomalyMod extends Mod {
       UiGuard.init();
       RiftSpawner.init();
       PolcimOre.init();
+      WindGust.initEvents();
       RulesHook.init();
       if (Blocks.airFactory instanceof UnitFactory) {
          ((UnitFactory)Blocks.airFactory).plans.add(new UnitFactory.UnitPlan(hunter, 1200.0F, ItemStack.with(new Object[]{Items.silicon, 40, Items.lead, 20})));
