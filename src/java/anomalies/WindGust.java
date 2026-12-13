@@ -3,10 +3,14 @@ package anomalies;
 import arc.Events;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
 import arc.math.Angles;
+import arc.math.Interp;
 import arc.math.Mathf;
+import arc.math.Rand;
 import arc.struct.FloatSeq;
+import arc.struct.IntIntMap;
 import arc.struct.IntSeq;
 import arc.util.Time;
 import mindustry.Vars;
@@ -31,13 +35,86 @@ public class WindGust extends OverlayFloor {
    public static final float PUSH = 0.28F;
    /** how often the flows are recomputed (buildings come and go), ticks */
    static final float REFRESH = 20.0F;
-   static final Color STREAK = Color.valueOf("ffffffa0");
+   static final Color STREAK = Color.valueOf("ffffff");
+   static final Color DUST = Color.valueOf("d8dde6");
+   static final Rand rand = new Rand();
 
-   public static final Effect GUST = new Effect(36.0F, e -> {
-      Draw.color(STREAK, e.fslope());
-      Lines.stroke(0.9F);
-      float d = e.fin() * 10.0F;
-      Lines.lineAngle(e.x + Angles.trnsx(e.rotation, d), e.y + Angles.trnsy(e.rotation, d), e.rotation, 3.0F + e.fslope() * 3.0F);
+   /** a wavy streak: a soft line that snakes along the flow, thin and faint at the tail, round and bright at the head */
+   public static final Effect GUST = new Effect(42.0F, 60.0F, e -> {
+      rand.setSeed(e.id);
+      float len = rand.random(7.0F, 12.0F);
+      float amp = rand.random(0.6F, 1.5F);
+      float freq = rand.random(0.3F, 0.5F);
+      float phase = rand.random(Mathf.PI2);
+      float cos = Mathf.cosDeg(e.rotation), sin = Mathf.sinDeg(e.rotation);
+      float head = e.fin(Interp.pow2Out) * 16.0F;
+      // the tail stretches out at the start and pulls in at the end
+      float stretch = len * Mathf.clamp(e.fslope() * 1.6F);
+      float alpha = 0.6F * e.fslope();
+      int seg = 10;
+      float px = 0.0F, py = 0.0F;
+      for (int i = 0; i <= seg; i++) {
+         float f = i / (float)seg;
+         float along = head - stretch * (1.0F - f);
+         float off = amp * Mathf.sin(along * freq + phase - e.time * 0.12F);
+         float x = e.x + cos * along - sin * off, y = e.y + sin * along + cos * off;
+         if (i > 0) {
+            Draw.color(STREAK, alpha * f);
+            Lines.stroke(0.3F + 0.8F * f);
+            Lines.line(px, py, x, y, false);
+            Fill.circle(x, y, (0.3F + 0.8F * f) / 2.0F);
+         }
+         px = x;
+         py = y;
+      }
+      Draw.reset();
+   });
+
+   /** a curl: a little spiral of air that rolls along the flow, drawn in and then wound up from its tail */
+   public static final Effect CURL = new Effect(55.0F, 60.0F, e -> {
+      rand.setSeed(e.id);
+      float sign = rand.chance(0.5) ? 1.0F : -1.0F;
+      float r0 = rand.random(2.4F, 3.6F);
+      float turns = rand.random(1.1F, 1.5F);
+      float cos = Mathf.cosDeg(e.rotation), sin = Mathf.sinDeg(e.rotation);
+      float drift = e.fin(Interp.pow2Out) * 14.0F;
+      float cx = e.x + cos * drift, cy = e.y + sin * drift;
+      float shown = Mathf.clamp(e.fin() * 1.7F);
+      float tail = Mathf.clamp(e.fin() * 1.7F - 0.7F);
+      float spin = sign * e.time * 3.0F;
+      int seg = 24;
+      float px = 0.0F, py = 0.0F;
+      boolean first = true;
+      for (int i = 0; i <= seg; i++) {
+         float t = Mathf.lerp(tail, shown, i / (float)seg);
+         float ang = e.rotation - 90.0F * sign + sign * t * turns * 360.0F + spin;
+         float r = r0 * (1.0F - 0.75F * t);
+         float x = cx + Angles.trnsx(ang, r), y = cy + Angles.trnsy(ang, r);
+         if (!first) {
+            float k = (t - tail) / Math.max(0.001F, shown - tail);
+            Draw.color(STREAK, 0.55F * e.fslope() * (0.25F + 0.75F * k));
+            Lines.stroke(0.4F + 0.5F * (1.0F - t));
+            Lines.line(px, py, x, y, false);
+            Fill.circle(x, y, (0.4F + 0.5F * (1.0F - t)) / 2.0F);
+         }
+         first = false;
+         px = x;
+         py = y;
+      }
+      Draw.reset();
+   });
+
+   /** a speck of dust carried by the wind, wobbling a little */
+   public static final Effect MOTE = new Effect(48.0F, 40.0F, e -> {
+      rand.setSeed(e.id);
+      float wob = rand.random(0.8F, 1.8F);
+      float ph = rand.random(Mathf.PI2);
+      float along = e.fin(Interp.pow2Out) * 20.0F;
+      float off = wob * Mathf.sin(e.time * 0.18F + ph);
+      float cos = Mathf.cosDeg(e.rotation), sin = Mathf.sinDeg(e.rotation);
+      Draw.color(DUST, 0.8F * e.fslope());
+      Fill.circle(e.x + cos * along - sin * off, e.y + sin * along + cos * off, 0.5F * e.fslope() + 0.15F);
+      Draw.reset();
    });
 
    static WindGust instance;
@@ -49,6 +126,13 @@ public class WindGust extends OverlayFloor {
    /** the flows for the streaks: x, y of the first tile (world), direction 0..3, length in tiles */
    static final FloatSeq lanes = new FloatSeq();
    static float timer;
+   /** wind turbines that the flows blow into: building pos -> bit mask of the flow directions (0..3) */
+   static final IntIntMap turbines = new IntIntMap();
+
+   /** how many sides (0..4) the wind blows into this turbine from, along its centre line */
+   public static int flowsInto(mindustry.gen.Building b) {
+      return Integer.bitCount(turbines.get(b.pos(), 0));
+   }
 
    public WindGust(String name) {
       super(name);
@@ -72,6 +156,7 @@ public class WindGust extends OverlayFloor {
       sources.clear();
       windy.clear();
       lanes.clear();
+      turbines.clear();
       timer = REFRESH;
       if (instance == null || Vars.world == null) return;
       int n = Vars.world.width() * Vars.world.height();
@@ -94,6 +179,7 @@ public class WindGust extends OverlayFloor {
       }
       windy.clear();
       lanes.clear();
+      turbines.clear();
       int w = Vars.world.width();
       for (int s = 0; s < sources.size; s++) {
          Tile src = Vars.world.tile(sources.get(s));
@@ -105,7 +191,14 @@ public class WindGust extends OverlayFloor {
             int len = 0;
             for (int i = 1; i <= LENGTH; i++) {
                Tile t = Vars.world.tile(src.x + dx * i, src.y + dy * i);
-               if (blocked(t)) break;
+               if (blocked(t)) {
+                  // a wind turbine that the lane hits along its centre line catches this flow
+                  if (t != null && t.build instanceof WindTurbine.WindTurbineBuild) {
+                     Tile c = t.build.tile;
+                     if (dx == 0 ? src.x == c.x : src.y == c.y) turbines.put(t.build.pos(), turbines.get(t.build.pos(), 0) | (1 << d));
+                  }
+                  break;
+               }
                int k = t.y * w + t.x;
                if (windX[k] == 0.0F && windY[k] == 0.0F) windy.add(k);
                windX[k] += dx;
@@ -115,6 +208,17 @@ public class WindGust extends OverlayFloor {
             if (len > 0) lanes.add((src.x + dx) * Vars.tilesize, (src.y + dy) * Vars.tilesize, d, len);
          }
       }
+   }
+
+   /** puts an effect at a random spot of lane i (offset in {@link #lanes}) so that it ends inside the lane after travelling */
+   static void spawn(Effect fx, int i, int len, float travel, float spread) {
+      int d = (int)lanes.get(i + 2);
+      float start = -Vars.tilesize / 2.0F;
+      float end = len * Vars.tilesize - Vars.tilesize / 2.0F - travel;
+      float along = end > start ? Mathf.random(start, end) : start;
+      float across = Mathf.range(spread);
+      float dx = arc.math.geom.Geometry.d4x(d), dy = arc.math.geom.Geometry.d4y(d);
+      fx.at(lanes.get(i) + dx * along - dy * across, lanes.get(i + 1) + dy * along + dx * across, d * 90.0F);
    }
 
    static void update() {
@@ -139,12 +243,9 @@ public class WindGust extends OverlayFloor {
       if (!Vars.headless) {
          for (int i = 0; i < lanes.size; i += 4) {
             int len = (int)lanes.get(i + 3);
-            if (!Mathf.chanceDelta(0.035F * len)) continue;
-            int d = (int)lanes.get(i + 2);
-            float along = Mathf.random(0.0F, len - 1) * Vars.tilesize - Vars.tilesize / 2.0F;
-            float across = Mathf.range(Vars.tilesize / 2.0F - 1.0F);
-            float dx = arc.math.geom.Geometry.d4x(d), dy = arc.math.geom.Geometry.d4y(d);
-            GUST.at(lanes.get(i) + dx * along - dy * across, lanes.get(i + 1) + dy * along + dx * across, d * 90.0F);
+            if (Mathf.chanceDelta(0.035F * len)) spawn(GUST, i, len, 14.0F, Vars.tilesize / 2.0F - 1.0F);
+            if (Mathf.chanceDelta(0.007F * len)) spawn(CURL, i, len, 14.0F, Vars.tilesize / 2.0F - 3.0F);
+            if (Mathf.chanceDelta(0.02F * len)) spawn(MOTE, i, len, 18.0F, Vars.tilesize / 2.0F - 1.0F);
          }
       }
    }

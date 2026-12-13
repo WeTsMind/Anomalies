@@ -70,6 +70,11 @@ public class MultiPart extends Block {
          this.outputsLiquid = this.owner.outputsLiquid;
       }
       super.init();
+      // Block.init marks a powered block without its own power output as a consumer. A part must be neither: the graph
+      // would count it as a consumer, and two "consumer" parts side by side would not conduct to each other (vanilla
+      // rule), so a part not touching its host would be reached only one way and keep an old graph alive
+      this.consumesPower = false;
+      this.outputsPower = false;
    }
 
    /** a block that only takes power: two of them side by side do not share it (vanilla rule) */
@@ -144,6 +149,12 @@ public class MultiPart extends Block {
          }
          super.getPowerConnections(out);
          if (!out.contains(h, true) && h.team == this.team) out.add(h);
+         // the other parts of the same block next to this one, always (both ways), so a graph rebuild from the host
+         // reaches every part, also those that do not touch the host
+         for (int i = 0; i < this.proximity.size; i++) {
+            Building o = this.proximity.get(i);
+            if (o instanceof PartBuild && ((PartBuild)o).link == this.link && o.power != null && !out.contains(o, true)) out.add(o);
+         }
          return out;
       }
 

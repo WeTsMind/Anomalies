@@ -84,6 +84,7 @@ public class AnomalyMod extends Mod {
    public static Block exhaustPipe;
    public static Block anomalyShield;
    public static Block windGust;
+   public static Block windTurbine;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -424,6 +425,7 @@ public class AnomalyMod extends Mod {
       anomalyShield = new AnomalyShield("anomaly-shield");
       // wind gust: an invisible wall overlay for the map editor (like a wall ore); blows units away in 4 directions, 4 blocks
       windGust = new WindGust("wind-gust");
+      windTurbine = new WindTurbine("wind-turbine");
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
          this.flammability = 1.6F;

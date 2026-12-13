@@ -42,7 +42,8 @@ public class Bioreactor extends ConsumeGenerator {
          Items.titanium, 200, Items.silicon, 120, AnomalyMod.quartzGlass, 50, Items.beryllium, 160}));
       this.size = 3;
       this.health = 900;
-      this.powerProduction = 2000.0F / 60.0F;
+      // 2000/60 is not exact in float (33.333332 * 60 = 1999.9999), so use the next float up: 33.333336 * 60 = 2000.0001 -> shown as 2000
+      this.powerProduction = 33.333336F;
       this.consumeItem(fuel, 10);
       this.itemDuration = 180.0F;
       this.itemCapacity = 20;
