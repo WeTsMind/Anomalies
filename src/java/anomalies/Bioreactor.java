@@ -18,7 +18,7 @@ import mindustry.world.blocks.power.ConsumeGenerator;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Bioreactor (bioreactor.ase), 3x3: eats 10 potatoes every 3 seconds for 1200 power units/second.
+ * Bioreactor (bioreactor.ase), 3x3: eats 10 potatoes every 3 seconds for 2000 power units/second.
  *
  * Sprite layers: name-bottom the dark floor, name-top the body with a ring-shaped gap between it and the inner core.
  * While it works green liquid fills the gap (name-liquid, a disc with swirling streaks turned round the centre) and
@@ -42,7 +42,7 @@ public class Bioreactor extends ConsumeGenerator {
          Items.titanium, 200, Items.silicon, 120, AnomalyMod.quartzGlass, 50, Items.beryllium, 160}));
       this.size = 3;
       this.health = 900;
-      this.powerProduction = 1200.0F / 60.0F;
+      this.powerProduction = 2000.0F / 60.0F;
       this.consumeItem(fuel, 10);
       this.itemDuration = 180.0F;
       this.itemCapacity = 20;

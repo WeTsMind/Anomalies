@@ -30,8 +30,8 @@ import mindustry.world.meta.BuildVisibility;
  * The sprite points up (the opening at the top); it is turned to face the block's rotation.
  */
 public class ExhaustPipe extends Block {
-   /** units a second per slider step: 1..10 -> 1..10 units/s */
-   public static final float STEP = 1.0F;
+   /** units a second per slider step: 1..10 -> 2..20 units/s */
+   public static final float STEP = 2.0F;
    public static final int MIN_LEVEL = 1, MAX_LEVEL = 10;
 
    /** a puff of what comes out: grows, drifts forward and fades */

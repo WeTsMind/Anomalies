@@ -82,6 +82,7 @@ public class AnomalyMod extends Mod {
    public static Block potatoFarm;
    public static Block bioreactor;
    public static Block exhaustPipe;
+   public static Block anomalyShield;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -414,10 +415,12 @@ public class AnomalyMod extends Mod {
       potato = new Item("potato", Color.valueOf("b5734d"));
       // garden bed (2x2): 20 carbon dioxide/s + 80 power/s -> 5 potatoes every 10 seconds, the potatoes grow with the timer
       potatoFarm = new PotatoFarm("potato-farm", potato, carbonDioxide);
-      // bioreactor (3x3): 10 potatoes every 3 seconds -> 1200 power/s, green liquid swirls and bubbles in the ring
+      // bioreactor (3x3): 10 potatoes every 3 seconds -> 2000 power/s, green liquid swirls and bubbles in the ring
       bioreactor = new Bioreactor("bioreactor", potato);
       // exhaust pipe (1x1): only throws liquids and gases out, never passes them on; rate 1..10 set by clicking it
       exhaustPipe = new ExhaustPipe("exhaust-pipe");
+      // anomalous shield (2x2): a round purple force field, radius 8 blocks, 600 health, 80/s regen, back 30 s after breaking
+      anomalyShield = new AnomalyShield("anomaly-shield");
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
          this.flammability = 1.6F;
