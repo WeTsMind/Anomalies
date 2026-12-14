@@ -1,22 +1,21 @@
 package anomalies;
 
+import arc.Core;
 import arc.Events;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
-import arc.math.Angles;
-import arc.math.Interp;
 import arc.math.Mathf;
-import arc.math.Rand;
 import arc.struct.FloatSeq;
 import arc.struct.IntIntMap;
 import arc.struct.IntSeq;
+import arc.struct.Seq;
 import arc.util.Time;
+import arc.util.Tmp;
 import mindustry.Vars;
-import mindustry.entities.Effect;
 import mindustry.game.EventType;
 import mindustry.gen.Groups;
+import mindustry.graphics.Layer;
+import mindustry.graphics.Trail;
 import mindustry.world.Tile;
 import mindustry.world.blocks.environment.OverlayFloor;
 
@@ -25,6 +24,10 @@ import mindustry.world.blocks.environment.OverlayFloor;
  * not buildable). It is invisible in the game. From its wall tile the air blows out in the 4 directions, up to
  * {@link #LENGTH} blocks each way; a building or a wall of the map (another wind gust wall too) stops the flow there, so
  * a side closed right next to the wall gives no wind at all. Units inside a flow are blown along it until they leave it.
+ *
+ * The air is drawn with wisps: each is a single point that flies along the flow, swaying from side to side and now and
+ * then looping round, and leaves a fading trail behind it (the vanilla {@link Trail}), so the curves and loops are
+ * just the path it took. They are plain objects (no entities), only made for the flows on the screen.
  *
  * The sprite (wind-gust.png) is only the icon for the editor.
  */
@@ -36,86 +39,17 @@ public class WindGust extends OverlayFloor {
    /** how often the flows are recomputed (buildings come and go), ticks */
    static final float REFRESH = 20.0F;
    static final Color STREAK = Color.valueOf("ffffff");
-   static final Color DUST = Color.valueOf("d8dde6");
-   static final Rand rand = new Rand();
 
-   /** a wavy streak: a soft line that snakes along the flow, thin and faint at the tail, round and bright at the head */
-   public static final Effect GUST = new Effect(42.0F, 60.0F, e -> {
-      rand.setSeed(e.id);
-      float len = rand.random(7.0F, 12.0F);
-      float amp = rand.random(0.6F, 1.5F);
-      float freq = rand.random(0.3F, 0.5F);
-      float phase = rand.random(Mathf.PI2);
-      float cos = Mathf.cosDeg(e.rotation), sin = Mathf.sinDeg(e.rotation);
-      float head = e.fin(Interp.pow2Out) * 16.0F;
-      // the tail stretches out at the start and pulls in at the end
-      float stretch = len * Mathf.clamp(e.fslope() * 1.6F);
-      float alpha = 0.6F * e.fslope();
-      int seg = 10;
-      float px = 0.0F, py = 0.0F;
-      for (int i = 0; i <= seg; i++) {
-         float f = i / (float)seg;
-         float along = head - stretch * (1.0F - f);
-         float off = amp * Mathf.sin(along * freq + phase - e.time * 0.12F);
-         float x = e.x + cos * along - sin * off, y = e.y + sin * along + cos * off;
-         if (i > 0) {
-            Draw.color(STREAK, alpha * f);
-            Lines.stroke(0.3F + 0.8F * f);
-            Lines.line(px, py, x, y, false);
-            Fill.circle(x, y, (0.3F + 0.8F * f) / 2.0F);
-         }
-         px = x;
-         py = y;
-      }
-      Draw.reset();
-   });
-
-   /** a curl: a little spiral of air that rolls along the flow, drawn in and then wound up from its tail */
-   public static final Effect CURL = new Effect(55.0F, 60.0F, e -> {
-      rand.setSeed(e.id);
-      float sign = rand.chance(0.5) ? 1.0F : -1.0F;
-      float r0 = rand.random(2.4F, 3.6F);
-      float turns = rand.random(1.1F, 1.5F);
-      float cos = Mathf.cosDeg(e.rotation), sin = Mathf.sinDeg(e.rotation);
-      float drift = e.fin(Interp.pow2Out) * 14.0F;
-      float cx = e.x + cos * drift, cy = e.y + sin * drift;
-      float shown = Mathf.clamp(e.fin() * 1.7F);
-      float tail = Mathf.clamp(e.fin() * 1.7F - 0.7F);
-      float spin = sign * e.time * 3.0F;
-      int seg = 24;
-      float px = 0.0F, py = 0.0F;
-      boolean first = true;
-      for (int i = 0; i <= seg; i++) {
-         float t = Mathf.lerp(tail, shown, i / (float)seg);
-         float ang = e.rotation - 90.0F * sign + sign * t * turns * 360.0F + spin;
-         float r = r0 * (1.0F - 0.75F * t);
-         float x = cx + Angles.trnsx(ang, r), y = cy + Angles.trnsy(ang, r);
-         if (!first) {
-            float k = (t - tail) / Math.max(0.001F, shown - tail);
-            Draw.color(STREAK, 0.55F * e.fslope() * (0.25F + 0.75F * k));
-            Lines.stroke(0.4F + 0.5F * (1.0F - t));
-            Lines.line(px, py, x, y, false);
-            Fill.circle(x, y, (0.4F + 0.5F * (1.0F - t)) / 2.0F);
-         }
-         first = false;
-         px = x;
-         py = y;
-      }
-      Draw.reset();
-   });
-
-   /** a speck of dust carried by the wind, wobbling a little */
-   public static final Effect MOTE = new Effect(48.0F, 40.0F, e -> {
-      rand.setSeed(e.id);
-      float wob = rand.random(0.8F, 1.8F);
-      float ph = rand.random(Mathf.PI2);
-      float along = e.fin(Interp.pow2Out) * 20.0F;
-      float off = wob * Mathf.sin(e.time * 0.18F + ph);
-      float cos = Mathf.cosDeg(e.rotation), sin = Mathf.sinDeg(e.rotation);
-      Draw.color(DUST, 0.8F * e.fslope());
-      Fill.circle(e.x + cos * along - sin * off, e.y + sin * along + cos * off, 0.5F * e.fslope() + 0.15F);
-      Draw.reset();
-   });
+   /** wisps: at most this many at once, new ones a tick at most */
+   static final int MAX_WISPS = 90;
+   static final float MAX_SPAWN = 1.5F;
+   /** world units a tick a wisp flies */
+   static final float WISP_SPEED = 0.6F;
+   /** sway of the heading, degrees */
+   static final float SWAY = 22.0F;
+   /** ticks a loop takes (its radius is WISP_SPEED * LOOP_TIME / 2pi) */
+   static final float LOOP_TIME = 26.0F;
+   static final int TRAIL = 11;
 
    static WindGust instance;
    /** the wind gust walls of the loaded map (Tile.pos) */
@@ -123,11 +57,25 @@ public class WindGust extends OverlayFloor {
    /** wind per tile of the map (unit vectors summed), cleared and rebuilt every {@link #REFRESH} ticks */
    static float[] windX = new float[0], windY = new float[0];
    static final IntSeq windy = new IntSeq();
-   /** the flows for the streaks: x, y of the first tile (world), direction 0..3, length in tiles */
+   /** the flows for the wisps: x, y of the first tile (world), direction 0..3, length in tiles */
    static final FloatSeq lanes = new FloatSeq();
    static float timer;
+   /** what is left of the spawn allowance (refills with time) */
+   static float budget;
+   static int cursor;
    /** wind turbines that the flows blow into: building pos -> bit mask of the flow directions (0..3) */
    static final IntIntMap turbines = new IntIntMap();
+
+   static final Seq<Wisp> wisps = new Seq<>(false);
+   static final Seq<Wisp> freeWisps = new Seq<>(false);
+   static final Color tmpColor = new Color();
+
+   /** one point of air and its trail */
+   static class Wisp {
+      final Trail trail = new Trail(TRAIL);
+      float x, y, dir, time, life, phase, freq, loopAt, loopSign;
+      boolean loops;
+   }
 
    /** how many sides (0..4) the wind blows into this turbine from, along its centre line */
    public static int flowsInto(mindustry.gen.Building b) {
@@ -150,6 +98,7 @@ public class WindGust extends OverlayFloor {
    public static void initEvents() {
       Events.on(EventType.WorldLoadEvent.class, e -> loadMap());
       Events.run(EventType.Trigger.update, WindGust::update);
+      Events.run(EventType.Trigger.draw, WindGust::draw);
    }
 
    static void loadMap() {
@@ -157,6 +106,8 @@ public class WindGust extends OverlayFloor {
       windy.clear();
       lanes.clear();
       turbines.clear();
+      freeWisps.addAll(wisps);
+      wisps.clear();
       timer = REFRESH;
       if (instance == null || Vars.world == null) return;
       int n = Vars.world.width() * Vars.world.height();
@@ -210,15 +161,30 @@ public class WindGust extends OverlayFloor {
       }
    }
 
-   /** puts an effect at a random spot of lane i (offset in {@link #lanes}) so that it ends inside the lane after travelling */
-   static void spawn(Effect fx, int i, int len, float travel, float spread) {
+   /** starts a wisp at a random spot of lane i (offset in {@link #lanes}); it lives until it would leave the lane */
+   static void spawn(int i, int len) {
       int d = (int)lanes.get(i + 2);
       float start = -Vars.tilesize / 2.0F;
-      float end = len * Vars.tilesize - Vars.tilesize / 2.0F - travel;
-      float along = end > start ? Mathf.random(start, end) : start;
-      float across = Mathf.range(spread);
+      float end = len * Vars.tilesize - Vars.tilesize / 2.0F;
+      float along = Mathf.random(start, Math.max(start, end - 10.0F));
+      float across = Mathf.range(Vars.tilesize / 2.0F - 1.5F);
       float dx = arc.math.geom.Geometry.d4x(d), dy = arc.math.geom.Geometry.d4y(d);
-      fx.at(lanes.get(i) + dx * along - dy * across, lanes.get(i + 1) + dy * along + dx * across, d * 90.0F);
+      Wisp w = freeWisps.isEmpty() ? new Wisp() : freeWisps.pop();
+      w.trail.clear();
+      w.x = lanes.get(i) + dx * along - dy * across;
+      w.y = lanes.get(i + 1) + dy * along + dx * across;
+      w.dir = d * 90.0F;
+      w.time = 0.0F;
+      w.phase = Mathf.random(Mathf.PI2);
+      w.freq = Mathf.random(0.09F, 0.15F);
+      float flight = (end - along) / WISP_SPEED;
+      // some wisps loop once on the way (a loop does not take them further)
+      w.loops = Mathf.chance(0.3) && flight > 20.0F;
+      w.loopAt = Mathf.random(0.25F, 0.6F) * flight;
+      w.loopSign = Mathf.sign(Mathf.chance(0.5));
+      w.life = flight + (w.loops ? LOOP_TIME : 0.0F);
+      wisps.add(w);
+      budget -= 1.0F;
    }
 
    static void update() {
@@ -228,6 +194,7 @@ public class WindGust extends OverlayFloor {
          timer = 0.0F;
          rebuild();
       }
+      if (!Vars.headless) updateWisps();
       if (windy.isEmpty()) return;
       int w = Vars.world.width(), h = Vars.world.height();
       Groups.unit.each(u -> {
@@ -239,14 +206,52 @@ public class WindGust extends OverlayFloor {
          float push = PUSH / Math.max(1.0F, u.hitSize / 10.0F) * Time.delta;
          u.vel.add(fx * push, fy * push);
       });
-      // streaks along the flows
-      if (!Vars.headless) {
-         for (int i = 0; i < lanes.size; i += 4) {
-            int len = (int)lanes.get(i + 3);
-            if (Mathf.chanceDelta(0.035F * len)) spawn(GUST, i, len, 14.0F, Vars.tilesize / 2.0F - 1.0F);
-            if (Mathf.chanceDelta(0.007F * len)) spawn(CURL, i, len, 14.0F, Vars.tilesize / 2.0F - 3.0F);
-            if (Mathf.chanceDelta(0.02F * len)) spawn(MOTE, i, len, 18.0F, Vars.tilesize / 2.0F - 1.0F);
+   }
+
+   static void updateWisps() {
+      // move the wisps; a dead one stays until its trail has shrunk away
+      for (int i = wisps.size - 1; i >= 0; i--) {
+         Wisp w = wisps.get(i);
+         w.time += Time.delta;
+         if (w.time < w.life) {
+            float head = w.dir + SWAY * Mathf.sin(w.time * w.freq + w.phase);
+            if (w.loops && w.time > w.loopAt) head += w.loopSign * 360.0F * Mathf.clamp((w.time - w.loopAt) / LOOP_TIME);
+            w.x += Mathf.cosDeg(head) * WISP_SPEED * Time.delta;
+            w.y += Mathf.sinDeg(head) * WISP_SPEED * Time.delta;
+            w.trail.update(w.x, w.y);
+         } else {
+            w.trail.shorten();
+            if (w.trail.size() == 0) {
+               wisps.remove(i);
+               freeWisps.add(w);
+            }
          }
       }
+      // new ones only for the flows on the screen, a few a tick, the flows taking turns
+      if (lanes.isEmpty()) return;
+      Core.camera.bounds(Tmp.r1).grow(Vars.tilesize * 4.0F);
+      budget = Math.min(budget + MAX_SPAWN * Time.delta, MAX_SPAWN * 2.0F);
+      int count = lanes.size / 4;
+      for (int n = 0; n < count && budget >= 1.0F && wisps.size < MAX_WISPS; n++) {
+         cursor = (cursor + 1) % count;
+         int i = cursor * 4;
+         if (!Tmp.r1.contains(lanes.get(i), lanes.get(i + 1))) continue;
+         int len = (int)lanes.get(i + 3);
+         if (Mathf.chanceDelta(0.03F * len)) spawn(i, len);
+      }
+   }
+
+   static void draw() {
+      if (wisps.isEmpty() || !Vars.state.isGame()) return;
+      Core.camera.bounds(Tmp.r1).grow(Vars.tilesize * 3.0F);
+      Draw.z(Layer.effect);
+      for (int i = 0; i < wisps.size; i++) {
+         Wisp w = wisps.get(i);
+         if (!Tmp.r1.contains(w.x, w.y)) continue;
+         // fades in at the start, out at the end
+         float a = Mathf.clamp(w.time / 10.0F) * Mathf.clamp((w.life - w.time) / 14.0F + 0.35F);
+         w.trail.draw(tmpColor.set(STREAK).a(0.5F * a), 0.75F);
+      }
+      Draw.reset();
    }
 }

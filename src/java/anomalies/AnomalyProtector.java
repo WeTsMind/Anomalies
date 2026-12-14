@@ -25,6 +25,9 @@ import mindustry.world.meta.BuildVisibility;
 /** Blocks automatic anomaly spawning in a radius around itself while powered. Polcim widens the radius. */
 public class AnomalyProtector extends Block {
    static final Color glow = Color.valueOf("7fd4ff");
+   /** what the radar shifts to while it lies across */
+   static final Color RADAR_TINT = Color.valueOf("8fc8ff");
+   static final Color tint = new Color();
    /** Base protection radius, tiles. */
    public static final float RADIUS = 10.0F;
    /** Radius while Polcim is being consumed, tiles. */
@@ -150,7 +153,16 @@ public class AnomalyProtector extends Block {
             Draw.reset();
          }
 
-         Draw.rect(AnomalyProtector.this.radarRegion, this.x, this.y, this.radarRot);
+         // the radar changes colour with its turn: its own colours standing upright, shifting to glow-blue lying across,
+         // and its light stays on one side (cross-faded with itself turned 180 deg, as vanilla spinSprite does with 90)
+         float r = Mathf.mod(this.radarRot, 180.0F);
+         float shift = (1.0F - Mathf.cosDeg(this.radarRot * 2.0F)) / 2.0F;
+         tint.set(Color.white).lerp(RADAR_TINT, shift * 0.7F);
+         Draw.color(tint);
+         Draw.rect(AnomalyProtector.this.radarRegion, this.x, this.y, r);
+         Draw.color(tint.r, tint.g, tint.b, r / 180.0F);
+         Draw.rect(AnomalyProtector.this.radarRegion, this.x, this.y, r - 180.0F);
+         Draw.reset();
          if (this.heat < 0.01F) {
             return;
          }
