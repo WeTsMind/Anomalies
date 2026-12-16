@@ -85,6 +85,10 @@ public class AnomalyMod extends Mod {
    public static Block anomalyShield;
    public static Block windGust;
    public static Block windTurbine;
+   public static Block modernBattery;
+   public static Block modularTungstenWall;
+   public static Item antiTankExplosive;
+   public static ModuleBlock explosionModule;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -415,6 +419,12 @@ public class AnomalyMod extends Mod {
       impactGenerator = new ImpactGenerator("impact-generator");
       // potato: grown in the garden bed; icon potato.png (potato.ase)
       potato = new Item("potato", Color.valueOf("b5734d"));
+      // anti-tank explosive: blows up harder than blast compound, burns less readily
+      antiTankExplosive = new Item("anti-tank-explosive", Color.valueOf("fb605e")) {{
+         this.explosiveness = 1.6F;
+         this.flammability = 0.3F;
+         this.cost = 1.2F;
+      }};
       // garden bed (2x2): 20 carbon dioxide/s + 80 power/s -> 5 potatoes every 10 seconds, the potatoes grow with the timer
       potatoFarm = new PotatoFarm("potato-farm", potato, carbonDioxide);
       // bioreactor (3x3): 10 potatoes every 3 seconds -> 2000 power/s, green liquid swirls and bubbles in the ring
@@ -426,6 +436,40 @@ public class AnomalyMod extends Mod {
       // wind gust: an invisible wall overlay for the map editor (like a wall ore); blows units away in 4 directions, 4 blocks
       windGust = new WindGust("wind-gust");
       windTurbine = new WindTurbine("wind-turbine");
+      // upgraded battery (1x1): 5000 power; the light strip goes red -> yellow -> green with the charge
+      modernBattery = new ModernBattery("modern-battery");
+      // modular tungsten wall (2x2): 1500 health; a 2x2 module is placed onto it from the build menu
+      modularTungstenWall = new ModularWall("modular-tungsten-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.tungsten, 24, Items.silicon, 8}));
+         this.size = 2;
+         this.health = 1500;
+      }};
+      // explosion module (2x2, 20 anti-tank explosive), placed onto a modular wall: when the wall is destroyed it deals
+      // 550 damage to enemies within 4 tiles
+      explosionModule = new ModuleBlock("explosion-module") {
+         {
+            this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{antiTankExplosive, 20}));
+            this.size = 2;
+         }
+
+         @Override
+         public void onWallDestroyed(mindustry.gen.Building b) {
+            float radius = 4F * Vars.tilesize;
+            mindustry.entities.Damage.damage(b.team, b.x, b.y, radius, 550F);
+            mindustry.content.Fx.massiveExplosion.at(b.x, b.y);
+            mindustry.content.Fx.dynamicExplosion.at(b.x, b.y, radius / 8F);
+            mindustry.entities.Effect.shake(5F, 20F, b.x, b.y);
+            mindustry.gen.Sounds.blockExplode1.at(b.x, b.y);
+         }
+
+         @Override
+         public void setStats() {
+            super.setStats();
+            this.stats.add(mindustry.world.meta.Stat.damage, 550F, mindustry.world.meta.StatUnit.none);
+            this.stats.add(mindustry.world.meta.Stat.range, 4F, mindustry.world.meta.StatUnit.blocks);
+         }
+      };
+      WallModules.init();
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
          this.flammability = 1.6F;
