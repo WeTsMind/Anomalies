@@ -32,23 +32,19 @@ import arc.struct.Seq;
 /**
  * Minigun: a 3x3 turret that can stand on top of other blocks (see {@link TurretMounts}). This block is what the build
  * menu shows and what the stats come from; the turret in the world is a {@link MountedTurret}.
- * Fires its three barrels in turn (1, 2, 3, 1 ...), one shot every 0.5 s. The barrel that fired kicks back, the side
- * wings swing 25 degrees outwards while it shoots, and after 10 s of non-stop fire the barrels start to glow.
+ * Fires its three barrels in turn (1, 2, 3, 1 ...). The barrel that fired kicks back, and after 10 s of non-stop fire the
+ * barrels start to glow. The body and each barrel have their outline as a separate sprite, drawn under all of them.
  */
 public class MinigunTurret extends ItemTurret {
    /** sprites, each one the full 128x128 canvas centred on the turret */
-   public TextureRegion baseRegion, bodyRegion;
-   public TextureRegion[] gunRegions = new TextureRegion[3], wingRegions = new TextureRegion[2];
+   public TextureRegion baseRegion, bodyRegion, bodyOutlineRegion;
+   /** barrels: 0 left, 1 middle, 2 right */
+   public TextureRegion[] gunRegions = new TextureRegion[3], gunOutlineRegions = new TextureRegion[3];
 
    /** barrel muzzles, world units from the centre: x to the right, y forward (sprite pixels / 4) */
-   public static final float[] GUN_X = {-3.75F, 0.0F, 3.75F};
-   /** per barrel: the side barrels (gun1, gun3) end 3 sprite pixels behind the middle one (gun2) */
-   public static final float[] GUN_Y = {14.25F, 15.0F, 14.25F};
-   /** wing hinge points (sprite pixels, canvas 128) and their outward swing */
-   // hinged on the inner edge, about a half of the way back (wings span y 61..108): the front ends open outwards only
-   // a little, the back ends go under the body, so the wing stays on the turret
-   public static final float[][] WING_PIVOT = {{43.0F, 88.0F}, {85.0F, 88.0F}};
-   public static final float WING_ANGLE = 25.0F;
+   public static final float[] GUN_X = {-3.875F, 0.0F, 3.875F};
+   /** per barrel: the side barrels end at sprite y 7, the middle one 8 pixels further back (y 15) */
+   public static final float[] GUN_Y = {14.25F, 12.25F, 14.25F};
 
    public float mountHealth = 1600.0F;
    public float barrelRecoil = 1.25F;
@@ -154,8 +150,11 @@ public class MinigunTurret extends ItemTurret {
       super.load();
       this.baseRegion = Core.atlas.find(this.name + "-base");
       this.bodyRegion = Core.atlas.find(this.name + "-body");
-      for (int i = 0; i < 3; i++) this.gunRegions[i] = Core.atlas.find(this.name + "-gun" + (i + 1));
-      for (int i = 0; i < 2; i++) this.wingRegions[i] = Core.atlas.find(this.name + "-wing" + (i + 1));
+      this.bodyOutlineRegion = Core.atlas.find(this.name + "-body-outline");
+      for (int i = 0; i < 3; i++) {
+         this.gunRegions[i] = Core.atlas.find(this.name + "-gun" + (i + 1));
+         this.gunOutlineRegions[i] = Core.atlas.find(this.name + "-gun" + (i + 1) + "-outline");
+      }
    }
 
    @Override
@@ -246,8 +245,14 @@ public class MinigunTurret extends ItemTurret {
 
       Draw.z(Layer.turret);
       Draw.color(1.0F, 1.0F, 1.0F, alpha);
-      // sprite layer order, bottom to top: gun2, gun1, gun3, wing2, wing1, body
-      int[] order = {1, 0, 2};
+      // sprite layer order, bottom to top: body outline, the barrels' outlines, right, left and middle barrel, body
+      Draw.rect(this.bodyOutlineRegion, m.x, m.y, rot);
+      int[] outlines = {1, 0, 2};
+      for (int i : outlines) {
+         Tmp.v1.trns(m.rotation, -m.recoil[i] * this.barrelRecoil);
+         Draw.rect(this.gunOutlineRegions[i], m.x + Tmp.v1.x, m.y + Tmp.v1.y, rot);
+      }
+      int[] order = {2, 0, 1};
       for (int i : order) {
          Tmp.v1.trns(m.rotation, -m.recoil[i] * this.barrelRecoil);
          float gx = m.x + Tmp.v1.x, gy = m.y + Tmp.v1.y;
@@ -260,18 +265,6 @@ public class MinigunTurret extends ItemTurret {
             Draw.blend();
             Draw.color(1.0F, 1.0F, 1.0F, alpha);
          }
-      }
-      for (int w = 1; w >= 0; w--) {
-         float px = WING_PIVOT[w][0], py = WING_PIVOT[w][1];
-         // hinge position in the world
-         Tmp.v1.set((px - 64.0F) / 4.0F, (64.0F - py) / 4.0F).rotate(rot);
-         float swing = (w == 0 ? WING_ANGLE : -WING_ANGLE) * m.wing;
-         TextureRegion r = this.wingRegions[w];
-         // Draw.rect takes the sprite centre and turns it around (bottom-left + origin), i.e. around the hinge:
-         // the centre goes where it must be so that the hinge lands on its place in the turned turret
-         float hx = m.x + Tmp.v1.x, hy = m.y + Tmp.v1.y;
-         float lx = (px - 64.0F) / 4.0F, ly = (64.0F - py) / 4.0F;
-         Draw.rect(r, hx - lx, hy - ly, 32.0F, 32.0F, px / 4.0F, (128.0F - py) / 4.0F, rot + swing);
       }
       Draw.rect(this.bodyRegion, m.x, m.y, rot);
       Draw.reset();

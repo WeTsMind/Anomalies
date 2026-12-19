@@ -177,6 +177,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
       DataSystem.init();
       IconRender.init();
       RubyOre.init();
+      GlumiteOre.init();
       fix("anomalies-alloy");
       fix("anomalies-golden-ratio");
       fix("anomalies-arux");

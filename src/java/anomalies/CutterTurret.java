@@ -7,7 +7,6 @@ import arc.math.Mathf;
 import arc.util.Time;
 import mindustry.content.Items;
 import mindustry.content.Liquids;
-import mindustry.gen.Sounds;
 import mindustry.graphics.Layer;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
@@ -16,19 +15,28 @@ import mindustry.world.consumers.ConsumeLiquid;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Cutter: a 2x2 item turret fed with gold nuggets. Sprites: cutter-base.png (the base), cutter-barrel.png (the barrel, drawn UNDER the head and
- * kicking back half a block when it fires), cutter.png (the head), cutter-bullet.png (the main shell), cutter-shard.png (the shards);
- * the head and the barrel share a 160x160 canvas (4 px = 1 world unit) whose centre is the rotation centre of the turret (the middle of the base); the textures are drawn LOWER units behind it.
- * The shell does 100 damage; at the shot, 4 shards fly apart behind it to both sides, 40 damage each. Shells and shards glow in the colour of the ammo.
+ * Cutter: a 2x2 item turret fed with gold nuggets. Sprites (cutter_gun.ase / cutter_gun2.ase), all on one 160x160 canvas
+ * (4 px = 1 world unit) whose centre is the middle of the head:
+ * <ul>
+ *    <li>cutter-base.png: the base under the turret;</li>
+ *    <li>cutter-head-outline.png: the head's outline, under everything;</li>
+ *    <li>cutter-barrel.png: the barrel prongs with their outline, closed (normal);</li>
+ *    <li>cutter-barrel-open.png: the prongs spread apart, shown for a moment after each shot;</li>
+ *    <li>cutter.png: the head, on top of the barrel;</li>
+ *    <li>cutter-preview.png / cutter-icon.png: the whole turret for plans and menus.</li>
+ * </ul>
+ * The turret turns around the middle of the base; its textures sit {@link #LOWER} units behind it. When it fires the whole
+ * turret (head, barrel, outline) kicks back. The shell does 100 damage; at the shot, 4 shards fly apart behind it to both
+ * sides, 40 damage each. Shells and shards glow in the colour of the ammo.
  */
 public class CutterTurret extends ItemTurret {
-   /** how far the barrel kicks back, world units */
-   static final float KICK = 4.0F; // half a block
-   /** how long the kick lasts, ticks */
-   static final float KICK_TIME = 20.0F;
+   /** how far the whole turret kicks back, world units */
+   static final float KICK = 3.0F;
+   /** how long the prongs stay spread after a shot, ticks */
+   static final float OPEN_TIME = 14.0F;
    /** the head and the barrel turn around the middle of the base; their textures sit this much lower (towards the back), world units */
    static final float LOWER = 3.0F;
-   TextureRegion barrelRegion;
+   TextureRegion barrelRegion, barrelOpenRegion, headOutlineRegion;
 
    public CutterTurret(String name) {
       super(name);
@@ -38,8 +46,10 @@ public class CutterTurret extends ItemTurret {
       this.reload = 75.0F;
       this.range = 185.0F;
       this.rotateSpeed = 6.0F;
-      this.recoil = 0.0F; // the head stays in place, only the barrel kicks back
-      this.shootY = 9.0F - LOWER; // the inner end of the slit between the barrel prongs
+      // the whole turret kicks back and comes back in 25 ticks
+      this.recoil = KICK;
+      this.recoilTime = 25.0F;
+      this.shootY = 8.0F; // between the prongs, about half way along them
       this.inaccuracy = 0.0F;
       this.coolant = this.consume(new ConsumeLiquid(Liquids.cryofluid, 0.2F));
       this.targetAir = true;
@@ -53,6 +63,8 @@ public class CutterTurret extends ItemTurret {
    public void load() {
       super.load();
       this.barrelRegion = Core.atlas.find(this.name + "-barrel");
+      this.barrelOpenRegion = Core.atlas.find(this.name + "-barrel-open");
+      this.headOutlineRegion = Core.atlas.find(this.name + "-head-outline");
       if (Core.atlas.has(this.name + "-icon")) {
          TextureRegion icon = Core.atlas.find(this.name + "-icon");
          this.fullIcon = icon;
@@ -75,16 +87,20 @@ public class CutterTurret extends ItemTurret {
          }
          this.lastHeat = this.heat;
          float px = -Mathf.cosDeg(this.rotation) * LOWER, py = -Mathf.sinDeg(this.rotation) * LOWER;
-         float k = (float)Math.pow((double)Mathf.clamp(1.0F - (Time.time - this.shotTime) / KICK_TIME), 1.6D) * KICK;
+         // the recoil offset (set by the turret's update) moves the whole turret back
+         float dx = this.x + px + this.recoilOffset.x, dy = this.y + py + this.recoilOffset.y;
+         float rot = this.rotation - 90.0F;
+         boolean open = Time.time - this.shotTime < OPEN_TIME;
 
-         // the barrel goes between the base and the head: on the head's own layer, drawn right before the head, so it is always
-         // under its own head but never slips under the head of a neighbouring turret
+         // under the head, on the head's own layer (drawn right before it), so the parts never slip under a neighbour's head:
+         // the head outline, then the barrel (closed, or spread just after a shot)
          float z = Draw.z();
-         if (CutterTurret.this.barrelRegion != null && CutterTurret.this.barrelRegion.found()) {
-            Draw.z(Layer.turret);
-            Draw.rect(CutterTurret.this.barrelRegion, this.x - Mathf.cosDeg(this.rotation) * k + px, this.y - Mathf.sinDeg(this.rotation) * k + py, this.rotation - 90.0F);
-            Draw.z(z);
-         }
+         Draw.z(Layer.turret);
+         if (CutterTurret.this.headOutlineRegion.found()) Draw.rect(CutterTurret.this.headOutlineRegion, dx, dy, rot);
+         TextureRegion barrel = open && CutterTurret.this.barrelOpenRegion.found() ? CutterTurret.this.barrelOpenRegion : CutterTurret.this.barrelRegion;
+         if (barrel != null && barrel.found()) Draw.rect(barrel, dx, dy, rot);
+         Draw.z(z);
+
          // the head turns around the middle of the base, the texture sits lower than the pivot; no shadow of the tower
          this.recoilOffset.add(px, py);
          TurretPatch.shadowOff();

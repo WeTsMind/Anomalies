@@ -48,6 +48,9 @@ public class AnomalyMod extends Mod {
    public static Block goldOre;
    public static Item ruby;
    public static Block rubyOre;
+   public static Item glumite;
+   public static Block glumiteOre;
+   public static Block cliffCrusher;
    public static Item chondrite;
    public static Block chondriteOre;
    public static Block thermalSeparator;
@@ -87,8 +90,11 @@ public class AnomalyMod extends Mod {
    public static Block windTurbine;
    public static Block modernBattery;
    public static Block modularTungstenWall;
+   public static Block leadWall;
+   public static Block glumiteWall;
    public static Item antiTankExplosive;
    public static ModuleBlock explosionModule;
+   public static ModuleBlock shieldModule;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -104,6 +110,8 @@ public class AnomalyMod extends Mod {
    public static Block modernUnloader;
    public static Block modernCistern;
    public static Block omniNode;
+   public static Block beamMirror;
+   public static Block roboClaw;
    public static Block minigunTurret;
    public static Block armageddon;
 
@@ -172,6 +180,16 @@ public class AnomalyMod extends Mod {
       rubyOre = new OreBlock("ruby-ore", ruby);
       ((Floor)rubyOre).variants = 2;
       // not in the editor's noise generation: ruby deposits are hexagons, laid by RubyOre when a new map starts
+      // glumite: a wall ore (like vanilla beryllium in walls); veins laid on natural walls by GlumiteOre when a new map starts;
+      // ore sprites glumite-wall-ore1/2, item sprite glumite.png
+      glumite = new Item("glumite", Color.valueOf("82a467")) {
+         {
+            this.hardness = 3;
+         }
+      };
+      glumiteOre = new OreBlock("glumite-wall-ore", glumite);
+      ((Floor)glumiteOre).variants = 2;
+      ((OreBlock)glumiteOre).wallOre = true;
       // carbonaceous chondrite: a second coal, same stats as vanilla coal (hardness 2, burns like coal); ore sprite carbonaceous-chondrite-ore1
       chondrite = new Item("carbonaceous-chondrite", Color.valueOf("2e1919")) {
          {
@@ -436,6 +454,8 @@ public class AnomalyMod extends Mod {
       // wind gust: an invisible wall overlay for the map editor (like a wall ore); blows units away in 4 directions, 4 blocks
       windGust = new WindGust("wind-gust");
       windTurbine = new WindTurbine("wind-turbine");
+      // cliff crusher (2x2): faces a rock wall and crushes the glumite in it, 0.7 per second
+      cliffCrusher = new CliffCrusher("cliff-crusher");
       // upgraded battery (1x1): 5000 power; the light strip goes red -> yellow -> green with the charge
       modernBattery = new ModernBattery("modern-battery");
       // modular tungsten wall (2x2): 1500 health; a 2x2 module is placed onto it from the build menu
@@ -444,31 +464,25 @@ public class AnomalyMod extends Mod {
          this.size = 2;
          this.health = 1500;
       }};
+      // glumite wall (2x2): 900 health, takes 2x2 modules
+      glumiteWall = new ModularWall("glumite-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{glumite, 24}));
+         this.size = 2;
+         this.health = 900;
+      }};
+      // lead wall (2x2): 650 health, no modules; like plastanium walls it blocks power node lasers and absorbs lasers
+      leadWall = new mindustry.world.blocks.defense.Wall("lead-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 24}));
+         this.size = 2;
+         this.health = 650;
+         this.insulated = true;
+         this.absorbLasers = true;
+      }};
       // explosion module (2x2, 20 anti-tank explosive), placed onto a modular wall: when the wall is destroyed it deals
       // 550 damage to enemies within 4 tiles
-      explosionModule = new ModuleBlock("explosion-module") {
-         {
-            this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{antiTankExplosive, 20}));
-            this.size = 2;
-         }
-
-         @Override
-         public void onWallDestroyed(mindustry.gen.Building b) {
-            float radius = 4F * Vars.tilesize;
-            mindustry.entities.Damage.damage(b.team, b.x, b.y, radius, 550F);
-            mindustry.content.Fx.massiveExplosion.at(b.x, b.y);
-            mindustry.content.Fx.dynamicExplosion.at(b.x, b.y, radius / 8F);
-            mindustry.entities.Effect.shake(5F, 20F, b.x, b.y);
-            mindustry.gen.Sounds.blockExplode1.at(b.x, b.y);
-         }
-
-         @Override
-         public void setStats() {
-            super.setStats();
-            this.stats.add(mindustry.world.meta.Stat.damage, 550F, mindustry.world.meta.StatUnit.none);
-            this.stats.add(mindustry.world.meta.Stat.range, 4F, mindustry.world.meta.StatUnit.blocks);
-         }
-      };
+      explosionModule = new ExplosionModule("explosion-module");
+      // shield module (2x2): a square force field over the wall, with half of the wall's health
+      shieldModule = new ShieldModule("shield-module");
       WallModules.init();
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{
@@ -522,8 +536,12 @@ public class AnomalyMod extends Mod {
       modernLiquidTank = new ModernLiquidTank("modern-liquid-tank");
       // modernised cistern: 3x3, 2000 units
       modernCistern = new ModernLiquidTank("modern-cistern", 3, 2000.0F, 1000, 8.0F, 100, 30);
-      // omnidirectional power node: beams to the sides and the diagonals
+      // ruby power beam (was the omnidirectional node; the name stays for old saves): beams only along the 4 diagonals
       omniNode = new OmniNode("omni-node");
+      // beam mirror: sends a power beam that hits it on at the angle set in its menu
+      beamMirror = new BeamMirror("beam-mirror");
+      // robo claw: carries blocks, tier-1 units or items between two chosen tiles within 4.5 tiles
+      roboClaw = new RoboClaw("robo-claw");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
       minigunTurret = new MinigunTurret("minigun-turret");
       // armageddon: 3x3 power turret firing the alpha ball lightning

@@ -38,6 +38,19 @@ public class ModuleBlock extends Block {
    public void onWallDestroyed(Building wall) {
    }
 
+   /** Runs every tick while the finished module is on the wall. */
+   public void updateWall(ModularWall.ModularWallBuild wall) {
+   }
+
+   /** Extra drawing of the finished module (after its sprite). */
+   public void drawWall(ModularWall.ModularWallBuild wall) {
+   }
+
+   /** The wall is about to take {@code amount} damage: returns what is left for the wall. */
+   public float absorbDamage(ModularWall.ModularWallBuild wall, float amount) {
+      return amount;
+   }
+
    public static ModuleBlock byName(String name) {
       for (ModuleBlock m : all) if (m.name.equals(name)) return m;
       return null;

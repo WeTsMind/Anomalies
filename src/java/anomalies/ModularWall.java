@@ -19,6 +19,16 @@ public class ModularWall extends Wall {
    public ModularWall(String name) {
       super(name);
       this.buildType = () -> new ModularWallBuild();
+      // modules may work every tick (the shield module)
+      this.update = true;
+   }
+
+   @Override
+   public void init() {
+      super.init();
+      // walls are drawn into the static block cache and their draw() is skipped (drawDynamic = false); the module on top
+      // is drawn in draw(), so it must be called every frame. The wall itself still comes from the cache.
+      this.drawDynamic = true;
    }
 
    public class ModularWallBuild extends WallBuild {
@@ -28,6 +38,8 @@ public class ModularWall extends Wall {
       public float moduleBuild;
       /** items already taken from the core for the module, per requirement */
       public int[] taken = new int[0];
+      /** working state of the module (saved): its own health (-1 = not set up yet), a cooldown in ticks, a hit flash 0..1 */
+      public float modHealth = -1F, modCooldown, modHit;
 
       public boolean hasModule() {
          return this.module != null && this.moduleBuild >= 1F;
@@ -38,6 +50,26 @@ public class ModularWall extends Wall {
          this.module = m;
          this.moduleBuild = 0F;
          this.taken = new int[m.requirements.length];
+         this.resetModuleState();
+      }
+
+      void resetModuleState() {
+         this.modHealth = -1F;
+         this.modCooldown = 0F;
+         this.modHit = 0F;
+      }
+
+      @Override
+      public void updateTile() {
+         super.updateTile();
+         if (this.hasModule()) this.module.updateWall(this);
+      }
+
+      /** the module may take the hit (or part of it) first */
+      @Override
+      public void damage(float amount) {
+         if (this.hasModule()) amount = this.module.absorbDamage(this, amount);
+         if (amount > 0F) super.damage(amount);
       }
 
       /**
@@ -92,14 +124,24 @@ public class ModularWall extends Wall {
          this.module = null;
          this.moduleBuild = 0F;
          this.taken = new int[0];
+         this.resetModuleState();
       }
 
       @Override
       public void draw() {
          super.draw();
          if (this.module == null) return;
-         if (this.moduleBuild >= 1F) Draw.rect(this.module.region, this.x, this.y);
-         else this.module.drawConstruct(this.x, this.y, this.moduleBuild);
+         if (this.moduleBuild >= 1F) {
+            // just above the cached wall
+            float z = Draw.z();
+            Draw.z(mindustry.graphics.Layer.block + 0.1F);
+            Draw.rect(this.module.region, this.x, this.y);
+            Draw.z(z);
+            this.module.drawWall(this);
+            Draw.z(z);
+         } else {
+            this.module.drawConstruct(this.x, this.y, this.moduleBuild);
+         }
       }
 
       @Override
@@ -110,7 +152,7 @@ public class ModularWall extends Wall {
 
       @Override
       public byte version() {
-         return 2;
+         return 3;
       }
 
       @Override
@@ -120,6 +162,8 @@ public class ModularWall extends Wall {
          write.f(this.moduleBuild);
          write.b(this.taken.length);
          for (int t : this.taken) write.i(t);
+         write.f(this.modHealth);
+         write.f(this.modCooldown);
       }
 
       @Override
@@ -144,6 +188,13 @@ public class ModularWall extends Wall {
                this.startModule(m);
                this.moduleBuild = progress;
                for (int i = 0; i < Math.min(n, this.taken.length); i++) this.taken[i] = t[i];
+            }
+            if (revision >= 3) {
+               float h = read.f(), c = read.f();
+               if (m != null) {
+                  this.modHealth = h;
+                  this.modCooldown = c;
+               }
             }
          }
       }

@@ -190,7 +190,7 @@ public class MountedTurret {
          shooting = this.totalAmmo > 0 && Angles.within(this.rotation, aim, 12.0F);
       }
 
-      // the wings open when it wants to fire, and it fires only once they are fully open
+      // a short spin-up (about 0.3 s) when it wants to fire; it fires only once it is done (the sprite has no wings now)
       this.wing = Mathf.approach(this.wing, shooting ? 1.0F : 0.0F, 0.06F * d);
       shooting = shooting && this.wing >= 0.999F;
       for (int i = 0; i < 3; i++) this.recoil[i] = Mathf.approach(this.recoil[i], 0.0F, 0.07F * d);

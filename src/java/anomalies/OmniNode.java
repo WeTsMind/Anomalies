@@ -27,45 +27,46 @@ import mindustry.world.blocks.power.PowerGraph;
 import mindustry.world.blocks.power.PowerNode;
 import mindustry.world.meta.BuildVisibility;
 
-/** Beam node that links in 8 directions: the 4 sides and the 4 diagonals. */
+/**
+ * Ruby power beam (internal name omni-node, kept for old saves): a beam node that links only along the 4 diagonals (45
+ * degrees). The beams come out from under its red cap. Sprites (ruby_lep.ase, power-beamruby.ase, power-beam-endruby.ase):
+ * -body (under), -cap (the red cap, over the beams), -beam (the strip, 4x48: across the beam is its height), -beam-end (the
+ * round end piece at a block it beams into), omni-node (the icon). The beam sprites are drawn at {@link #BEAM_SCALE} of their
+ * pixel size, like the vanilla beam sprites.
+ */
 public class OmniNode extends BeamNode {
+   /** the diagonal directions in Geometry.d8 */
+   static final int[] DIRS = {1, 3, 5, 7};
+   static final float BEAM_SCALE = 0.4F;
 
    public OmniNode(String name) {
       super(name);
-      this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(Items.copper, 2, Items.lead, 3));
+      this.requirements(Category.power, BuildVisibility.shown, ItemStack.with(Items.copper, 2, AnomalyMod.ruby, 3));
       this.size = 1;
       this.health = 90;
       this.range = 10;
       this.fogRadius = 1;
-      // yellow beam; it shifts toward the darker yellow when power runs short
-      this.laserColor1 = Color.valueOf("ffe94d");
-      this.laserColor2 = Color.valueOf("ffb833");
+      // ruby beam; it darkens toward deep red when power runs short
+      this.laserColor1 = Color.valueOf("af4753");
+      this.laserColor2 = Color.valueOf("7e2642");
       this.buildType = OmniNodeBuild::new;
    }
 
    @Override
    public void load() {
       super.load();
-      // own pure white beam textures, so the yellow tint stays clean yellow
       this.laser = Core.atlas.find(this.name + "-beam");
       this.laserEnd = Core.atlas.find(this.name + "-beam-end");
-      // the white middle of the beam strip (its rows 4..7 of 12): laid over the end piece's yellow ring, so the beam
-      // runs into the white of the end piece without a cut
-      int h = this.laser.height, core = Math.max(1, h / 3);
-      this.laserCore = new TextureRegion(this.laser, 0, (h - core) / 2, this.laser.width, core);
       this.bodyRegion = Core.atlas.find(this.name + "-body");
-      for (int i = 0; i < 8; i++) {
-         this.legRegions[i] = Core.atlas.find(this.name + "-leg" + i);
-      }
+      this.capRegion = Core.atlas.find(this.name + "-cap");
    }
 
-   /** Legs are numbered like Geometry.d8: 0 = right, 1 = up-right, 2 = up ... 7 = down-right. */
-   public TextureRegion bodyRegion, laserCore;
-   public TextureRegion[] legRegions = new TextureRegion[8];
-   /** How far (world units, per axis) a folded leg is pulled in under the body. */
-   public float legTravel = 2.0F;
-   /** Ticks one leg needs to unfold, and the delay between neighbouring legs. */
-   public float unfoldTime = 24.0F, legDelay = 3.0F;
+   @Override
+   public TextureRegion[] icons() {
+      return new TextureRegion[]{this.region};
+   }
+
+   public TextureRegion bodyRegion, capRegion;
 
    @Override
    public void init() {
@@ -76,7 +77,7 @@ public class OmniNode extends BeamNode {
 
    @Override
    public void drawPlace(int x, int y, int rotation, boolean valid) {
-      for (int i = 0; i < 8; i++) {
+      for (int i : DIRS) {
          Point2 dir = Geometry.d8[i];
          int maxLen = this.range;
          Building dest = null;
@@ -90,7 +91,7 @@ public class OmniNode extends BeamNode {
                break;
             }
          }
-         float edge = Vars.tilesize / 2f + 2f;
+         float edge = Vars.tilesize / 2f;
          Drawf.dashLine(Pal.placing,
                x * Vars.tilesize + dir.x * edge, y * Vars.tilesize + dir.y * edge,
                x * Vars.tilesize + dir.x * maxLen * Vars.tilesize, y * Vars.tilesize + dir.y * maxLen * Vars.tilesize);
@@ -113,6 +114,15 @@ public class OmniNode extends BeamNode {
             Point2 dir = Geometry.d8[i];
             this.links[i] = null;
             this.dests[i] = null;
+            // only the diagonals beam; the straight slots stay empty (an old link there is cut below)
+            if (i % 2 == 0) {
+               if (prev != null && prev.isAdded()) {
+                  boolean stillLinked = false;
+                  for (int k = 0; k < 8; k++) if (this.links[k] == prev) { stillLinked = true; break; }
+                  if (!stillLinked) this.unlink(prev);
+               }
+               continue;
+            }
 
             // first powered block of the same team in this direction
             for (int j = 1; j <= OmniNode.this.range; j++) {
@@ -168,6 +178,8 @@ public class OmniNode extends BeamNode {
             if (b.block instanceof PowerNode) continue;
             // a plain beam node with a longer range may beam to this node from further than this node reaches
             if (b instanceof BeamNodeBuild && beamsTo((BeamNodeBuild)b, this)) continue;
+            // a beam mirror sending its beam here (or one this node beams into: kept below)
+            if (b instanceof BeamMirror.MirrorBuild && ((BeamMirror.MirrorBuild) b).target == this) continue;
             boolean beamed = false;
             for (Building l : this.links) {
                if (l == b) { beamed = true; break; }
@@ -213,97 +225,64 @@ public class OmniNode extends BeamNode {
          }
       }
 
-      /** Ticks since the node was built; legs unfold one after another. Loaded nodes start unfolded. */
-      public float unfoldTimer = 1000.0F;
-
-      @Override
-      public void placed() {
-         super.placed();
-         this.unfoldTimer = 0.0F;
-      }
-
-      @Override
-      public void updateTile() {
-         super.updateTile();
-         if (this.unfoldTimer < 1000.0F) this.unfoldTimer += Time.delta;
-      }
-
       @Override
       public void draw() {
          OmniNode b = OmniNode.this;
-         // legs always lie under other blocks (and under conveyors)
-         Draw.z(Layer.blockUnder);
-         for (int i = 0; i < 8; i++) {
-            float f = Mathf.clamp((this.unfoldTimer - i * b.legDelay) / b.unfoldTime);
-            float fold = 1.0F - Interp.pow3Out.apply(f);
-            Point2 d = Geometry.d8[i];
-            Draw.rect(b.legRegions[i], this.x - d.x * b.legTravel * fold, this.y - d.y * b.legTravel * fold);
-         }
          Draw.z(Layer.block);
          Draw.rect(b.bodyRegion, this.x, this.y);
          this.drawTeamTop();
 
-         if (Mathf.zero(Renderer.laserOpacity) || this.team == Team.derelict) return;
+         if (!Mathf.zero(Renderer.laserOpacity) && this.team != Team.derelict) {
+            // the beam sprites are already coloured (ruby edge, white core): full power shows them as drawn,
+            // a power shortage darkens them toward deep red
+            Draw.z(Layer.power);
+            Draw.color(Tmp.c1.set(Color.white).lerp(b.laserColor2,
+                  Mathf.clamp((1f - this.power.graph.getSatisfaction()) * 0.86f + Mathf.absin(3f, 0.05f))));
+            Draw.alpha(Renderer.laserOpacity);
+            for (int i : DIRS) {
+               Building other = this.links[i];
+               Tile dest = this.dests[i];
+               if (dest == null || other == null || !other.wasVisible) continue;
+               if (!this.drawsBeamTo(other)) continue;
+               int dst = Math.max(Math.abs(dest.x - this.tile.x), Math.abs(dest.y - this.tile.y));
+               if (dst <= 1) continue; // corners touch, no beam needed
 
-         // the beam sprites are already coloured (yellow edge, white core): full power shows them as drawn,
-         // a power shortage darkens them toward orange
-         Draw.z(Layer.power);
-         Draw.color(Tmp.c1.set(Color.white).lerp(OmniNode.this.laserColor2,
-               Mathf.clamp((1f - this.power.graph.getSatisfaction()) * 0.86f + Mathf.absin(3f, 0.05f))));
-         Draw.alpha(Renderer.laserOpacity);
-
-         for (int i = 0; i < 8; i++) {
-            Building other = this.links[i];
-            Tile dest = this.dests[i];
-            if (dest == null || other == null || !other.wasVisible) continue;
-            if (!this.drawsBeamTo(other)) continue;
-
-            int dst = Math.max(Math.abs(dest.x - this.tile.x), Math.abs(dest.y - this.tile.y));
-            if (dst <= 1) continue; // neighbours touch, no beam needed
-
-            Point2 dir = Geometry.d8[i];
-            // straight out of this node's yellow rim; into the rim of another omni node, or to the edge of any
-            // other block (with a round end piece there)
-            float rim = rimOffset(dir), edge = Vars.tilesize / 2f;
-            boolean toNode = other.block instanceof OmniNode;
-            float end = toNode ? rim : edge;
-            this.drawBeam(this.x + rim * dir.x, this.y + rim * dir.y,
-                  dest.worldx() - end * dir.x, dest.worldy() - end * dir.y, !toNode);
+               Point2 dir = Geometry.d8[i];
+               // from under this node's cap; under the cap of another ruby node, or to the corner of any other block
+               // (with the round end piece there)
+               boolean toNode = BeamMirror.beamToCentre(other);
+               float edge = Vars.tilesize / 2f;
+               float x2 = toNode ? dest.worldx() : dest.worldx() - edge * dir.x, y2 = toNode ? dest.worldy() : dest.worldy() - edge * dir.y;
+               this.drawBeam(this.x, this.y, x2, y2, !toNode);
+            }
+            Draw.reset();
          }
-         Draw.reset();
+
+         // the red cap over the beams' start
+         Draw.z(Layer.power + 0.5f);
+         Draw.rect(b.capRegion, this.x, this.y);
+         Draw.z(Layer.block);
       }
 
       /**
-       * How far (world units, per axis) the middle of the body's yellow rim is from the node's centre in that
-       * direction (omni-node-body.png, 42 px: the rim band is 12..16 px out to the sides, 10..13 px per axis on the
-       * diagonals).
-       */
-      private float rimOffset(Point2 dir) {
-         return dir.x != 0 && dir.y != 0 ? 2.9f : 3.5f;
-      }
-
-      /**
-       * The beam at the sprites' own pixel size: the strip (omni-node-beam, its height is across the beam) stretched
-       * from (x1, y1), the rim it comes out of, to (x2, y2). With endCap the far end is a block's tile edge: a round end
-       * piece (omni-node-beam-end) sits just outside it, its round back on the edge, so the block stays uncovered.
+       * The beam: the strip (omni-node-beam, its height is across the beam) stretched from (x1, y1) to (x2, y2). With
+       * endCap the far end is a block's corner: the round end piece (omni-node-beam-end, flat side towards the node) sits
+       * there with its round back on the corner, so the block stays uncovered.
        */
       private void drawBeam(float x1, float y1, float x2, float y2, boolean endCap) {
          OmniNode b = OmniNode.this;
+         float s = BEAM_SCALE * Draw.scl;
          float angle = Angles.angle(x1, y1, x2, y2);
          float len = Mathf.dst(x1, y1, x2, y2);
-         float ew = b.laserEnd.width * Draw.scl, eh = b.laserEnd.height * Draw.scl;
-         float in = endCap ? Math.min(eh / 2f, len) : 0f;
+         // the end piece's round back reaches 22 px past its centre
+         float in = endCap ? Math.min(22f * s, len) : 0f;
          float ex = x2 - Angles.trnsx(angle, in), ey = y2 - Angles.trnsy(angle, in);
          float slen = len - in;
          if (slen > 0.01f) {
-            Draw.rect(b.laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, b.laser.height * Draw.scl, angle);
+            Draw.rect(b.laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, b.laser.height * s, angle);
          }
          if (endCap) {
-            Draw.rect(b.laserEnd, ex, ey, ew, eh, angle + 90f);
-            // the white core goes on over the ring up to the end piece's centre: no yellow cut across the beam
-            float clen = Math.min(eh / 2f + 1f, len);
-            float cx = ex - Angles.trnsx(angle, clen / 2f), cy = ey - Angles.trnsy(angle, clen / 2f);
-            Draw.rect(b.laserCore, cx, cy, clen, b.laserCore.height * Draw.scl, angle);
+            Draw.rect(b.laserEnd, ex, ey, b.laserEnd.width * s, b.laserEnd.height * s, angle);
          }
       }
 

@@ -31,6 +31,11 @@ public class ModSounds {
       return get("lavanda-shot", Sounds.shoot);
    }
 
+   /** the cliff crusher's working loop (a 16-bit WAV in an .ogg file name: the sound loader goes by the content) */
+   public static Sound cliffCrusher() {
+      return get("cliff-crusher", Sounds.none);
+   }
+
    public static Sound empPulse() {
       return get("emp-pulse", Sounds.none);
    }
