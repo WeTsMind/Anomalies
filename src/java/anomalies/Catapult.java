@@ -21,7 +21,7 @@ import mindustry.world.blocks.distribution.MassDriver;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Catapult (kotopulta.ase, kotopulta2.ase, gruz.ase): a small mass driver. Linked to another catapult within 5 tiles, it
+ * Catapult (kotopulta.ase, kotopulta2.ase, gruz.ase): a small mass driver. Linked to another catapult within 40 tiles, it
  * gathers items, pushes a cargo box out from under its head and throws it to the other catapult, which catches it. When
  * it throws, a row of arrows shows the way to the other catapult, fading out with the distance.
  * <p>
@@ -43,7 +43,7 @@ public class Catapult extends MassDriver {
             ItemStack.with(AnomalyMod.glumite, 45, Items.lead, 30, AnomalyMod.ruby, 20));
       this.size = 2;
       this.health = 300;
-      this.range = 5f * Vars.tilesize;
+      this.range = 40f * Vars.tilesize;
       this.itemCapacity = 40;
       this.minDistribute = 10;
       this.reload = 90f;
@@ -52,7 +52,7 @@ public class Catapult extends MassDriver {
       this.knockback = 1.5f;
       this.shake = 0.5f;
       this.bulletSpeed = 3f;
-      this.bulletLifetime = 120f;
+      this.bulletLifetime = 200f;
       this.consumePower(50f / 60f);
       this.bullet = new CargoBolt();
       this.buildType = CatapultBuild::new;
@@ -119,7 +119,6 @@ public class Catapult extends MassDriver {
             Draw.rect(b.cargoRegion, hx + Angles.trnsx(this.rotation, along), hy + Angles.trnsy(this.rotation, along), rot);
          }
          Draw.z(Layer.turret);
-         Drawf.shadow(b.region, hx - b.size / 2f, hy - b.size / 2f, rot);
          Draw.rect(b.region, hx, hy, rot);
 
          if (this.arrows > 0f) this.drawArrows();

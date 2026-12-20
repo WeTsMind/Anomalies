@@ -215,6 +215,25 @@ public class RoboClaw extends Block {
 
       // ---------------------------------------------------------------- what is at the pick-up tile
 
+      /**
+       * The payload riding on a payload conveyor (or another payload block) at the pick-up tile that the claw may take in
+       * the current mode: a block up to 2x2 of this team, or a tier-1 unit. Null if none.
+       */
+      Payload carriedToTake() {
+         Tile t = this.fromTile();
+         if (t == null || t.build == null || t.build == this || t.build.team != this.team || !takesPayloads(t.build)) return null;
+         Payload p = t.build.getPayload();
+         if (this.mode == MODE_BLOCK && p instanceof BuildPayload) {
+            BuildPayload bp = (BuildPayload) p;
+            return bp.block().size <= 2 && bp.build.team == this.team && !(bp.block() instanceof CoreBlock) ? p : null;
+         }
+         if (this.mode == MODE_UNIT && p instanceof UnitPayload) {
+            Unit un = ((UnitPayload) p).unit;
+            return RoboClaw.this.carriableUnits.contains(un.type) && un.team == this.team ? p : null;
+         }
+         return null;
+      }
+
       Building blockToTake() {
          Tile t = this.fromTile();
          if (t == null || t.build == null) return null;
@@ -284,7 +303,7 @@ public class RoboClaw extends Block {
          if (this.state == GO_FROM || this.state == GRAB) {
             Tile t = this.fromTile();
             if (t == null) return false;
-            if (this.mode != MODE_UNIT && t.build != null && t.build != this) return out.set(t.build.x, t.build.y) != null;
+            if (t.build != null && t.build != this && (this.mode != MODE_UNIT || takesPayloads(t.build))) return out.set(t.build.x, t.build.y) != null;
             return out.set(t.worldx(), t.worldy()) != null;
          }
          Tile t = this.toTile();
@@ -410,7 +429,24 @@ public class RoboClaw extends Block {
       /** takes what is under the claws; true if something was taken */
       boolean tryGrab() {
          switch (this.mode) {
-            case MODE_BLOCK: {
+            case MODE_BLOCK:
+            case MODE_UNIT: {
+               // off a payload conveyor first
+               if (this.carriedToTake() != null) {
+                  Building on = this.fromTile().build;
+                  this.payload = on.takePayload();
+                  Fx.unitPickup.at(on.x, on.y);
+                  break;
+               }
+               if (this.mode == MODE_UNIT) {
+                  Unit u = this.unitToTake();
+                  if (u == null) return false;
+                  u.remove();
+                  if (Vars.net.client()) Vars.netClient.clearRemovedEntity(u.id);
+                  this.payload = new UnitPayload(u);
+                  Fx.unitPickup.at(u);
+                  break;
+               }
                Building b = this.blockToTake();
                if (b == null) return false;
                b.pickedUp();
@@ -418,15 +454,6 @@ public class RoboClaw extends Block {
                b.afterPickedUp();
                this.payload = new BuildPayload(b);
                Fx.unitPickup.at(b);
-               break;
-            }
-            case MODE_UNIT: {
-               Unit u = this.unitToTake();
-               if (u == null) return false;
-               u.remove();
-               if (Vars.net.client()) Vars.netClient.clearRemovedEntity(u.id);
-               this.payload = new UnitPayload(u);
-               Fx.unitPickup.at(u);
                break;
             }
             default: {
@@ -612,7 +639,7 @@ public class RoboClaw extends Block {
          // the grip must get where it will go in work: the middle of the block on the tile when it takes that block (or
          // its items), or puts the load into it (payload conveyors and the like, or items); else the tile itself
          Building on = t.build != null && t.build != this ? t.build : null;
-         boolean toBlock = on != null && (this.picking == 1 ? this.wantMode != MODE_UNIT
+         boolean toBlock = on != null && (this.picking == 1 ? this.wantMode != MODE_UNIT || takesPayloads(on)
                : this.wantMode == MODE_ITEM || takesPayloads(on));
          boolean ok = toBlock ? this.canReach(on.x, on.y) : this.canReach(t.worldx(), t.worldy());
          if (!ok) {

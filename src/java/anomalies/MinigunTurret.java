@@ -5,6 +5,7 @@ import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
+import arc.math.Angles;
 import arc.math.Mathf;
 import arc.math.geom.Vec2;
 import arc.util.Time;
@@ -43,8 +44,15 @@ public class MinigunTurret extends ItemTurret {
 
    /** barrel muzzles, world units from the centre: x to the right, y forward (sprite pixels / 4) */
    public static final float[] GUN_X = {-3.875F, 0.0F, 3.875F};
-   /** per barrel: the side barrels end at sprite y 7, the middle one 8 pixels further back (y 15) */
-   public static final float[] GUN_Y = {14.25F, 12.25F, 14.25F};
+   /** per barrel, from the turning point: the side barrels end at sprite y 7, the middle one 8 pixels further back (y 15) */
+   public static final float[] GUN_Y = {14.25F + MinigunTurret.PIVOT_FWD, 12.25F + MinigunTurret.PIVOT_FWD, 14.25F + MinigunTurret.PIVOT_FWD};
+   /**
+    * The tower turns about the middle of its body, sprite y 84 on the 128x128 canvas: 20 px (5 world units) behind the
+    * canvas centre. So the tower's sprites are drawn this far in front of the turning point (the turret's position).
+    */
+   public static final float PIVOT_FWD = 5.0F;
+   /** the base sits at x 16..111, y 21..116 on the canvas: drawn this much off so it is centred on the block */
+   public static final float BASE_DX = 0.125F, BASE_DY = 1.125F;
 
    public float mountHealth = 1600.0F;
    public float barrelRecoil = 1.25F;
@@ -175,8 +183,14 @@ public class MinigunTurret extends ItemTurret {
 
    @Override
    public void drawPlanRegion(BuildPlan plan, arc.util.Eachable<BuildPlan> list) {
-      // the sprite faces up (rotation 1)
-      Draw.rect(this.region, plan.drawx(), plan.drawy(), plan.rotation * 90.0F - 90.0F);
+      // like the turret in the world: the base centred, the tower turned about the middle of its body
+      float r = plan.rotation * 90.0F, x = plan.drawx(), y = plan.drawy();
+      float px = x + Angles.trnsx(r, PIVOT_FWD), py = y + Angles.trnsy(r, PIVOT_FWD);
+      Draw.rect(this.baseRegion, x + BASE_DX, y + BASE_DY);
+      Draw.rect(this.bodyOutlineRegion, px, py, r - 90.0F);
+      for (int i : new int[]{1, 0, 2}) Draw.rect(this.gunOutlineRegions[i], px, py, r - 90.0F);
+      for (int i : new int[]{2, 0, 1}) Draw.rect(this.gunRegions[i], px, py, r - 90.0F);
+      Draw.rect(this.bodyRegion, px, py, r - 90.0F);
    }
 
    /**
@@ -214,7 +228,7 @@ public class MinigunTurret extends ItemTurret {
          Shaders.blockbuild.alpha = 1.0F;
          Shaders.blockbuild.progress = p;
          Draw.shader(Shaders.blockbuild);
-         Draw.rect(icon, m.x, m.y, m.rotation - 90.0F);
+         Draw.rect(icon, m.x + Angles.trnsx(m.rotation, PIVOT_FWD), m.y + Angles.trnsy(m.rotation, PIVOT_FWD), m.rotation - 90.0F);
          Draw.flush();
          Draw.shader();
          Draw.color();
@@ -236,26 +250,28 @@ public class MinigunTurret extends ItemTurret {
       float rot = m.rotation - 90.0F;
       Draw.color(1.0F, 1.0F, 1.0F, alpha);
 
-      // the platform always, over the blocks the turret stands on (ground units still walk over it)
+      // the platform always, over the blocks the turret stands on (ground units still walk over it); centred on the block
       Draw.z(Layer.turret - 1.0F);
-      Draw.rect(this.baseRegion, m.x, m.y);
+      Draw.rect(this.baseRegion, m.x + BASE_DX, m.y + BASE_DY);
 
+      // the tower turns about the middle of its body: the sprites' centre is PIVOT_FWD in front of it
+      float px = m.x + Angles.trnsx(m.rotation, PIVOT_FWD), py = m.y + Angles.trnsy(m.rotation, PIVOT_FWD);
       Draw.z(Layer.turret - 0.5F);
-      Drawf.shadow(this.bodyRegion, m.x - 1.5F, m.y - 1.5F, rot);
+      Drawf.shadow(this.bodyRegion, px - 1.5F, py - 1.5F, rot);
 
       Draw.z(Layer.turret);
       Draw.color(1.0F, 1.0F, 1.0F, alpha);
       // sprite layer order, bottom to top: body outline, the barrels' outlines, right, left and middle barrel, body
-      Draw.rect(this.bodyOutlineRegion, m.x, m.y, rot);
+      Draw.rect(this.bodyOutlineRegion, px, py, rot);
       int[] outlines = {1, 0, 2};
       for (int i : outlines) {
          Tmp.v1.trns(m.rotation, -m.recoil[i] * this.barrelRecoil);
-         Draw.rect(this.gunOutlineRegions[i], m.x + Tmp.v1.x, m.y + Tmp.v1.y, rot);
+         Draw.rect(this.gunOutlineRegions[i], px + Tmp.v1.x, py + Tmp.v1.y, rot);
       }
       int[] order = {2, 0, 1};
       for (int i : order) {
          Tmp.v1.trns(m.rotation, -m.recoil[i] * this.barrelRecoil);
-         float gx = m.x + Tmp.v1.x, gy = m.y + Tmp.v1.y;
+         float gx = px + Tmp.v1.x, gy = py + Tmp.v1.y;
          Draw.rect(this.gunRegions[i], gx, gy, rot);
          if (m.heat > 0.001F) {
             // hot barrels glow red, a little flicker
@@ -266,7 +282,7 @@ public class MinigunTurret extends ItemTurret {
             Draw.color(1.0F, 1.0F, 1.0F, alpha);
          }
       }
-      Draw.rect(this.bodyRegion, m.x, m.y, rot);
+      Draw.rect(this.bodyRegion, px, py, rot);
       Draw.reset();
    }
 

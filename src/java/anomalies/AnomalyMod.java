@@ -48,6 +48,8 @@ public class AnomalyMod extends Mod {
    public static Block goldOre;
    public static Item ruby;
    public static Block rubyOre;
+   public static Item aquatium;
+   public static Block aquatiumOre;
    public static Item glumite;
    public static Block glumiteOre;
    public static Block cliffCrusher;
@@ -92,6 +94,7 @@ public class AnomalyMod extends Mod {
    public static Block modularTungstenWall;
    public static Block leadWall;
    public static Block glumiteWall;
+   public static Block aquatiumWall;
    public static Item antiTankExplosive;
    public static ModuleBlock explosionModule;
    public static ModuleBlock shieldModule;
@@ -113,6 +116,8 @@ public class AnomalyMod extends Mod {
    public static Block beamMirror;
    public static Block roboClaw;
    public static Block catapult;
+   public static Block smallPayloadConveyor;
+   public static Block berylliumCrucible;
    public static Block minigunTurret;
    public static Block armageddon;
 
@@ -220,6 +225,30 @@ public class AnomalyMod extends Mod {
       ((OreBlock)quartzOre).oreDefault = true;
       ((OreBlock)quartzOre).oreThreshold = 0.86F;
       ((OreBlock)quartzOre).oreScale = 24.0F;
+      // aquatium: as hard as tungsten, so only the strongest drills mine it; ore sprites aquatium-ore1..3, item sprite aquatium.png
+      aquatium = new Item("aquatium", Color.valueOf("5880a1")) {
+         {
+            this.hardness = Items.tungsten.hardness;
+            this.cost = 1.0F;
+         }
+      };
+      aquatiumOre = new OreBlock("aquatium-ore", aquatium);
+      ((Floor)aquatiumOre).variants = 3;
+      ((OreBlock)aquatiumOre).oreDefault = true;
+      ((OreBlock)aquatiumOre).oreThreshold = 0.88F;
+      ((OreBlock)aquatiumOre).oreScale = 25.0F;
+      // only the laser quarry mines aquatium: every vanilla drill (and other mods' drills loaded before this one) is told not to
+      for (Block b : Vars.content.blocks()) {
+         if (b instanceof mindustry.world.blocks.production.Drill) {
+            mindustry.world.blocks.production.Drill d = (mindustry.world.blocks.production.Drill) b;
+            if (d.blockedItems == null) d.blockedItems = d.blockedItem == null ? new arc.struct.Seq<>() : arc.struct.Seq.with(d.blockedItem);
+            d.blockedItems.add(aquatium);
+         } else if (b instanceof mindustry.world.blocks.production.BeamDrill) {
+            mindustry.world.blocks.production.BeamDrill d = (mindustry.world.blocks.production.BeamDrill) b;
+            if (d.blockedItems == null) d.blockedItems = d.blockedItem == null ? new arc.struct.Seq<>() : arc.struct.Seq.with(d.blockedItem);
+            d.blockedItems.add(aquatium);
+         }
+      }
       // quartz grinder: 5 quartz -> 3 sand every 5 seconds, no power; drawn bottom (Layer 2), the fan (Layer 3) spinning
       // counter-clockwise only while it works, then the frame (Layer 1) on top
       quartzGrinder = new GenericCrafter("quartz-grinder") {
@@ -471,6 +500,12 @@ public class AnomalyMod extends Mod {
          this.size = 2;
          this.health = 900;
       }};
+      // aquatium wall (2x2): 1800 health, takes modules like the other modular walls
+      aquatiumWall = new ModularWall("aquatium-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{aquatium, 24}));
+         this.size = 2;
+         this.health = 1800;
+      }};
       // lead wall (2x2): 650 health, no modules; like plastanium walls it blocks power node lasers and absorbs lasers
       leadWall = new mindustry.world.blocks.defense.Wall("lead-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 24}));
@@ -543,8 +578,31 @@ public class AnomalyMod extends Mod {
       beamMirror = new BeamMirror("beam-mirror");
       // robo claw: carries blocks, tier-1 units or items between two chosen tiles as far as its arm reaches
       roboClaw = new RoboClaw("robo-claw");
-      // catapult: a small mass driver, throws cargo boxes to another catapult within 5 tiles
+      // catapult: a small mass driver, throws cargo boxes to another catapult within 40 tiles
       catapult = new Catapult("catapult");
+      // beryllium crucible (beryltiegel.ase): 3 glumite -> 2 beryllium, 40 power/s; the coil (-top, heat layer) glows while it works
+      berylliumCrucible = new GenericCrafter("beryllium-crucible") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.graphite, 20, Items.lead, 30, AnomalyMod.ruby, 20}));
+            this.size = 2;
+            this.health = 200;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 10;
+            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.glumite, 3}));
+            this.consumePower(40.0F / 60.0F);
+            this.outputItem = new ItemStack(Items.beryllium, 2);
+            this.craftEffect = mindustry.content.Fx.smeltsmoke;
+            this.ambientSound = mindustry.gen.Sounds.loopSmelter;
+            this.ambientSoundVolume = 0.07F;
+            mindustry.world.draw.DrawWarmupRegion heat = new mindustry.world.draw.DrawWarmupRegion();
+            heat.color = Color.white;
+            heat.sinMag = 0.2F;
+            // bottom to top as in the .ase: background, heat, base
+            this.drawer = new DrawMulti(new DrawRegion("-background"), heat, new DrawDefault());
+         }
+      };
+      // small payload conveyor: a 2x2 vanilla-like payload conveyor with a glow while it moves
+      smallPayloadConveyor = new SmallPayloadConveyor("small-payload-conveyor");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
       minigunTurret = new MinigunTurret("minigun-turret");
       // armageddon: 3x3 power turret firing the alpha ball lightning
@@ -562,9 +620,10 @@ public class AnomalyMod extends Mod {
             this.rates.put(e.key, Math.round((e.value + 0.22F) * 100.0F) / 100.0F);
          }
          this.rates.put(AnomalyMod.tratat, 0.56F);
-         // the hardest ores, only the laser quarry takes them: thorium (hardness 4) and tungsten (5)
+         // the hardest ores, only the laser quarry takes them: thorium (hardness 4), tungsten and aquatium (5)
          this.rates.put(Items.thorium, 0.80F);
          this.rates.put(Items.tungsten, 0.72F);
+         this.rates.put(AnomalyMod.aquatium, 0.72F);
          this.consumePower(1.0F);
       }};
    }
