@@ -112,6 +112,7 @@ public class AnomalyMod extends Mod {
    public static Block omniNode;
    public static Block beamMirror;
    public static Block roboClaw;
+   public static Block catapult;
    public static Block minigunTurret;
    public static Block armageddon;
 
@@ -540,8 +541,10 @@ public class AnomalyMod extends Mod {
       omniNode = new OmniNode("omni-node");
       // beam mirror: sends a power beam that hits it on at the angle set in its menu
       beamMirror = new BeamMirror("beam-mirror");
-      // robo claw: carries blocks, tier-1 units or items between two chosen tiles within 3.3 tiles
+      // robo claw: carries blocks, tier-1 units or items between two chosen tiles as far as its arm reaches
       roboClaw = new RoboClaw("robo-claw");
+      // catapult: a small mass driver, throws cargo boxes to another catapult within 5 tiles
+      catapult = new Catapult("catapult");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
       minigunTurret = new MinigunTurret("minigun-turret");
       // armageddon: 3x3 power turret firing the alpha ball lightning
