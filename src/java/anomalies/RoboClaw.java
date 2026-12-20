@@ -42,32 +42,42 @@ import mindustry.world.meta.BuildVisibility;
 
 /**
  * Robo claw (claw.ase): a 2x2 arm that carries blocks (1x1 and 2x2), tier-1 units or items from one chosen tile to
- * another, within 4.5 tiles. Blocks and units can be put down on free ground or onto payload conveyors (anything that takes
+ * another, within 3.3 tiles. Blocks and units can be put down on free ground or onto payload conveyors (anything that takes
  * payloads), items into any block that takes them (conveyors too). It works over and over: whenever there is something at
  * the pick-up tile, it is carried. The claws spread before a grab, close on the thing, and open again to let it go.
  * <p>
- * The arm is a telescope turning about the centre: segment1 slides out of the shoulder (circle) and segment2, with the
- * claws, slides along segment1. Sprite parts are cut from the 64x158 canvas of claw.ase; positions below are those
- * canvas pixels, the shoulder (turning point) at (32, 126).
+ * The arm has two segments bent at the elbow: segment1 turns about the shoulder (circle), segment2 with the claws about
+ * the elbow (its lower diamond); the bend is solved so the grip lands on the target. Sprite parts are cut from the 64x158
+ * canvas of claw.ase; positions below are those canvas pixels, the shoulder at (32, 126), the elbow at (32, 66).
  */
 public class RoboClaw extends Block {
    public static final int MODE_BLOCK = 0, MODE_UNIT = 1, MODE_ITEM = 2;
    /** "no tile chosen" */
    static final int NONE = -30000;
    static final float PIVOT_X = 32f, PIVOT_Y = 126f;
-   /** grip point (between the claws) at rest, px from the shoulder; and the reach limits */
-   static final float GRIP_REST = 106f, GRIP_MIN = 46f, GRIP_MAX = 146f;
-   /** how far segment1 slides out at the longest reach, and back at the shortest (px) */
-   static final float SEG1_OUT = 18f, SEG2_ON_SEG1 = 32f;
-   /** claw hinges, px from the shoulder line */
-   static final float HINGE_X = 4f, HINGE_Y = 92f;
+   /** the elbow (segment2 turns about it) and the grip point between the claws, canvas px */
+   static final float ELBOW_Y = 66f, GRIP_Y = 20f;
+   /** segment lengths (canvas px): shoulder to elbow, elbow to grip */
+   static final float LEN1 = PIVOT_Y - ELBOW_Y, LEN2 = ELBOW_Y - GRIP_Y;
+   /**
+    * The arm is drawn at its sprites' own pixel size; stretched straight it reaches 106 px (about 3.3 tiles): that is the
+    * claw's radius, anything further is left alone.
+    */
+   static final float ARM_SCALE = 1f;
+   /** grip distance at rest and the reach limits (canvas px, before ARM_SCALE) */
+   static final float GRIP_REST = LEN1 + LEN2 - 6f, GRIP_MIN = 30f, GRIP_MAX = LEN1 + LEN2;
+   /** claw hinges, px from the elbow along segment2 */
+   static final float HINGE_X = 4f, HINGE_Y = ELBOW_Y - 34f;
+   /** canvas px of the scaled arm to world units */
+   static final float W = ARM_SCALE / 4f;
    static final float CLAW_SPREAD = 32f;
    /** ticks to open / close the claws */
    static final float CLAW_TIME = 16f;
    /** items carried at once */
    static final int ITEM_CARRY = 10;
 
-   public float reach = 4.5f * Vars.tilesize;
+   /** how far the grip gets with the arm stretched straight: the claw takes and puts down only within this */
+   public float reach = GRIP_MAX * W;
    public float rotateSpeed = 3.2f, extendSpeed = 1.1f;
    public ObjectSet<UnitType> carriableUnits = new ObjectSet<>();
 
@@ -151,6 +161,15 @@ public class RoboClaw extends Block {
       Drawf.dashCircle(x * Vars.tilesize + this.offset, y * Vars.tilesize + this.offset, this.reach, Pal.placing);
    }
 
+   /**
+    * Whether payloads can be put into this block: payload conveyors (and routers), payload blocks (loaders, deconstructors...)
+    * and anything flagged so. The payload conveyor does not set Block.acceptsPayload, so it is checked by its class.
+    */
+   static boolean takesPayloads(Building b) {
+      return b.block.acceptsPayload || b.block instanceof mindustry.world.blocks.payloads.PayloadConveyor
+            || b.block instanceof mindustry.world.blocks.payloads.PayloadBlock;
+   }
+
    public class ClawBuild extends Building {
       static final int GO_FROM = 0, GRAB = 1, GO_TO = 2, RELEASE = 3;
 
@@ -158,7 +177,7 @@ public class RoboClaw extends Block {
       public int mode = MODE_BLOCK, wantMode = MODE_BLOCK;
       public int state = GO_FROM;
       /** arm direction (degrees) and grip distance (world units) */
-      public float rot = 90f, dist = GRIP_REST / 4f;
+      public float rot = 90f, dist = GRIP_REST * W;
       /** claw spread, 0 closed .. 1 open */
       public float open = 0f;
       public float timer;
@@ -243,7 +262,7 @@ public class RoboClaw extends Block {
          }
          Tile t = this.toTile();
          if (t == null) return false;
-         if (t.build != null && t.build != this && (this.itemAmount > 0 || t.build.block.acceptsPayload)) {
+         if (t.build != null && t.build != this && (this.itemAmount > 0 || takesPayloads(t.build))) {
             return out.set(t.build.x, t.build.y) != null;
          }
          if (this.payload instanceof BuildPayload) {
@@ -256,10 +275,16 @@ public class RoboClaw extends Block {
       /** moves the arm toward the point; true once it is there */
       boolean moveArm(float tx, float ty) {
          float wantRot = Angles.angle(this.x, this.y, tx, ty);
-         float wantDist = Mathf.clamp(Mathf.dst(this.x, this.y, tx, ty), GRIP_MIN / 4f, GRIP_MAX / 4f);
+         float wantDist = Mathf.clamp(Mathf.dst(this.x, this.y, tx, ty), GRIP_MIN * W, GRIP_MAX * W);
          this.rot = Angles.moveToward(this.rot, wantRot, RoboClaw.this.rotateSpeed * Time.delta);
          this.dist = Mathf.approachDelta(this.dist, wantDist, RoboClaw.this.extendSpeed);
          return Angles.within(this.rot, wantRot, 0.5f) && Mathf.equal(this.dist, wantDist, 0.1f);
+      }
+
+      /** whether the grip gets to this point without the arm coming apart */
+      boolean canReach(float px, float py) {
+         float d = Mathf.dst(this.x, this.y, px, py);
+         return d >= GRIP_MIN * W && d <= RoboClaw.this.reach + 0.01f;
       }
 
       float gripX() {
@@ -280,11 +305,11 @@ public class RoboClaw extends Block {
                this.open = Mathf.approachDelta(this.open, 1f, 1f / CLAW_TIME);
                if (this.wantMode != this.mode) this.mode = this.wantMode;
                if (!this.aimPoint(aim)) {
-                  this.moveArm(this.x + Angles.trnsx(this.rot, GRIP_REST / 4f), this.y + Angles.trnsy(this.rot, GRIP_REST / 4f));
+                  this.moveArm(this.x + Angles.trnsx(this.rot, GRIP_REST * W), this.y + Angles.trnsy(this.rot, GRIP_REST * W));
                   break;
                }
                boolean there = this.moveArm(aim.x, aim.y);
-               if (there && this.open >= 1f && this.tryGrab()) {
+               if (there && this.open >= 1f && this.canReach(aim.x, aim.y) && this.tryGrab()) {
                   this.state = GRAB;
                   this.timer = 0f;
                }
@@ -306,7 +331,7 @@ public class RoboClaw extends Block {
                   this.timer += Time.delta;
                   if (this.timer >= 6f) {
                      this.timer = 0f;
-                     if (this.tryDrop()) {
+                     if (this.canReach(aim.x, aim.y) && this.tryDrop()) {
                         this.state = RELEASE;
                      }
                   }
@@ -387,7 +412,7 @@ public class RoboClaw extends Block {
          if (this.payload == null) return true;
          // onto a block that takes payloads (payload conveyors and the like)
          Building at = t.build;
-         if (at != null && at != this && at.team == this.team && at.block.acceptsPayload && at.acceptPayload(at, this.payload)) {
+         if (at != null && at != this && at.team == this.team && takesPayloads(at) && at.acceptPayload(at, this.payload)) {
             at.handlePayload(at, this.payload);
             this.payload = null;
             Fx.unitDrop.at(at);
@@ -407,7 +432,8 @@ public class RoboClaw extends Block {
          if (this.payload instanceof UnitPayload) {
             UnitPayload up = (UnitPayload) this.payload;
             up.set(t.worldx(), t.worldy(), this.rot);
-            if (at != null && !up.unit.type.flying) return false; // a ground unit is not put onto a block
+            // onto a block only if this unit can stand there: dump() checks the unit's own solidity (mechs and tanks
+            // over conveyors and other non-solid blocks, legged units over walls, flying units anywhere, naval on water)
             if (up.dump()) {
                Fx.unitDrop.at(t.worldx(), t.worldy());
                this.payload = null;
@@ -447,27 +473,31 @@ public class RoboClaw extends Block {
 
          Draw.z(z);
          Draw.reset();
-         // slides: segment2 (with the claws) by e, segment1 by part of it
-         float e = this.dist * 4f - GRIP_REST;
-         float s2 = e;
-         float s1 = e >= 0f ? e * SEG1_OUT / (GRIP_MAX - GRIP_REST) : Math.min(0f, e + SEG2_ON_SEG1);
-         float turn = this.rot - 90f;
+         // two segments bent at the elbow: segment1 turns about the shoulder, segment2 (with the claws) about the elbow
+         float d = Mathf.clamp(this.dist / W, Math.abs(LEN1 - LEN2) + 1f, LEN1 + LEN2);
+         float cosA = Mathf.clamp((LEN1 * LEN1 + d * d - LEN2 * LEN2) / (2f * LEN1 * d), -1f, 1f);
+         float dir1 = this.rot + (float) Math.toDegrees(Math.acos(cosA));
+         float ex = this.x + Angles.trnsx(dir1, LEN1 * W), ey = this.y + Angles.trnsy(dir1, LEN1 * W);
+         float dir2 = Angles.angle(ex, ey, this.x + Angles.trnsx(this.rot, d * W), this.y + Angles.trnsy(this.rot, d * W));
          float spread = this.open * CLAW_SPREAD;
+         float px = Draw.scl * ARM_SCALE;
          for (Part p : b.parts) {
-            float lx = p.cx - PIVOT_X, ly = PIVOT_Y - p.cy;
-            ly += p.slide == 1 ? s1 : p.slide == 2 ? s2 : 0f;
+            boolean upper = p.slide == 2;
+            float ox = upper ? ex : this.x, oy = upper ? ey : this.y;
+            float turn = (upper ? dir2 : dir1) - 90f;
+            float lx = p.cx - PIVOT_X, ly = (upper ? ELBOW_Y : PIVOT_Y) - p.cy;
             float r = turn;
             if (p.claw != 0) {
                // a claw turns outward about its hinge
                float a = p.claw < 0 ? spread : -spread;
-               float hx = p.claw * HINGE_X, hy = HINGE_Y + s2;
+               float hx = p.claw * HINGE_X, hy = HINGE_Y;
                Tmp.v1.set(lx - hx, ly - hy).rotate(a).add(hx, hy);
                lx = Tmp.v1.x;
                ly = Tmp.v1.y;
                r += a;
             }
-            Tmp.v2.set(lx, ly).scl(Draw.scl).rotate(turn);
-            Draw.rect(p.region, this.x + Tmp.v2.x, this.y + Tmp.v2.y, r);
+            Tmp.v2.set(lx, ly).scl(px).rotate(turn);
+            Draw.rect(p.region, ox + Tmp.v2.x, oy + Tmp.v2.y, p.region.width * px, p.region.height * px, r);
          }
          Draw.z(Layer.block);
       }
@@ -529,7 +559,13 @@ public class RoboClaw extends Block {
             this.picking = 0;
             return true;
          }
-         if (Mathf.dst(this.x, this.y, t.worldx(), t.worldy()) > RoboClaw.this.reach) {
+         // the grip must get where it will go in work: the middle of the block on the tile when it takes that block (or
+         // its items), or puts the load into it (payload conveyors and the like, or items); else the tile itself
+         Building on = t.build != null && t.build != this ? t.build : null;
+         boolean toBlock = on != null && (this.picking == 1 ? this.wantMode != MODE_UNIT
+               : this.wantMode == MODE_ITEM || takesPayloads(on));
+         boolean ok = toBlock ? this.canReach(on.x, on.y) : this.canReach(t.worldx(), t.worldy());
+         if (!ok) {
             Vars.ui.showInfoToast(Core.bundle.get("anomalies.claw.far"), 1.5f);
             return true;
          }

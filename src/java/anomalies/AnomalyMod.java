@@ -540,7 +540,7 @@ public class AnomalyMod extends Mod {
       omniNode = new OmniNode("omni-node");
       // beam mirror: sends a power beam that hits it on at the angle set in its menu
       beamMirror = new BeamMirror("beam-mirror");
-      // robo claw: carries blocks, tier-1 units or items between two chosen tiles within 4.5 tiles
+      // robo claw: carries blocks, tier-1 units or items between two chosen tiles within 3.3 tiles
       roboClaw = new RoboClaw("robo-claw");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)
       minigunTurret = new MinigunTurret("minigun-turret");

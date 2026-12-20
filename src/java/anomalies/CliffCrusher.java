@@ -29,7 +29,8 @@ import mindustry.world.meta.StatUnit;
  * Cliff crusher (2x2, cliff_crusher.ase): turned to face a rock wall, it crushes the glumite veins in the wall tiles right
  * in front of it. {@link #RATE} glumite per second when both front tiles are glumite, half of it with one. Three crushing
  * teeth on the front slide into the body and back out in turn while it works. Sprites, all on one 64x84 canvas centred on
- * the block, front up: -tooth1..3 (under the body), -base (the body), -top, and cliff-crusher (the icon).
+ * the block, front up: -tooth1..3 (under the body), -base (the body), -top, and cliff-crusher (the icon). Only the top and
+ * the teeth turn with the block; the body is always drawn as it is.
  */
 public class CliffCrusher extends Block {
    /** glumite per second with every front tile on glumite */
@@ -108,7 +109,11 @@ public class CliffCrusher extends Block {
 
    @Override
    public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
-      Draw.rect(this.region, plan.drawx(), plan.drawy(), plan.rotation * 90F - 90F);
+      // like the block: the body unturned, the teeth and the top turned
+      float rot = plan.rotation * 90F - 90F;
+      for (TextureRegion t : this.teeth) Draw.rect(t, plan.drawx(), plan.drawy(), rot);
+      Draw.rect(this.baseRegion, plan.drawx(), plan.drawy());
+      Draw.rect(this.topRegion, plan.drawx(), plan.drawy(), rot);
    }
 
    public class CliffCrusherBuild extends Building {
@@ -165,7 +170,8 @@ public class CliffCrusher extends Block {
             Tmp.v1.trns(this.rotation * 90F, -in);
             Draw.rect(CliffCrusher.this.teeth[i], this.x + Tmp.v1.x, this.y + Tmp.v1.y, rot);
          }
-         Draw.rect(CliffCrusher.this.baseRegion, this.x, this.y, rot);
+         // the body stays as drawn; only the top and the teeth turn with the block
+         Draw.rect(CliffCrusher.this.baseRegion, this.x, this.y);
          Draw.rect(CliffCrusher.this.topRegion, this.x, this.y, rot);
       }
 

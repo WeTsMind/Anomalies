@@ -273,16 +273,22 @@ public class OmniNode extends BeamNode {
          OmniNode b = OmniNode.this;
          float s = BEAM_SCALE * Draw.scl;
          float angle = Angles.angle(x1, y1, x2, y2);
+         // at a block the beam and its end piece reach a little onto the block's sprite
+         if (endCap) {
+            x2 += Angles.trnsx(angle, BeamMirror.END_OVERLAP);
+            y2 += Angles.trnsy(angle, BeamMirror.END_OVERLAP);
+         }
          float len = Mathf.dst(x1, y1, x2, y2);
          // the end piece's round back reaches 22 px past its centre
          float in = endCap ? Math.min(22f * s, len) : 0f;
          float ex = x2 - Angles.trnsx(angle, in), ey = y2 - Angles.trnsy(angle, in);
          float slen = len - in;
-         if (slen > 0.01f) {
-            Draw.rect(b.laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, b.laser.height * s, angle);
-         }
+         // the end piece under the beam strip
          if (endCap) {
             Draw.rect(b.laserEnd, ex, ey, b.laserEnd.width * s, b.laserEnd.height * s, angle);
+         }
+         if (slen > 0.01f) {
+            Draw.rect(b.laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, b.laser.height * s, angle);
          }
       }
 

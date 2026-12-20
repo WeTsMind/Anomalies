@@ -40,6 +40,8 @@ import mindustry.world.meta.BuildVisibility;
 public class BeamMirror extends Block {
    /** beam sprites are drawn at this part of their pixel size, like the ruby power beam's */
    static final float BEAM_SCALE = 0.4F;
+   /** how far (world units) a beam and its end piece reach onto the block they end at */
+   static final float END_OVERLAP = 2F;
    /** longest chain of mirrors after a real beam; a loop of mirrors with no beam into it dies out at this depth */
    static final int MAX_DEPTH = 32;
 
@@ -107,18 +109,24 @@ public class BeamMirror extends Block {
    static void drawBeam(TextureRegion laser, TextureRegion end, float x1, float y1, float x2, float y2, boolean endCap) {
       float s = BEAM_SCALE * Draw.scl;
       float angle = Angles.angle(x1, y1, x2, y2);
+      // at a block the beam and its end piece reach a little onto the block's sprite
+      if (endCap) {
+         x2 += Angles.trnsx(angle, END_OVERLAP);
+         y2 += Angles.trnsy(angle, END_OVERLAP);
+      }
       float len = Mathf.dst(x1, y1, x2, y2);
       float in = endCap ? Math.min(22f * s, len) : 0f;
       float ex = x2 - Angles.trnsx(angle, in), ey = y2 - Angles.trnsy(angle, in);
       float slen = len - in;
-      if (slen > 0.01f) Draw.rect(laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, laser.height * s, angle);
+      // the end piece under the beam strip
       if (endCap) Draw.rect(end, ex, ey, end.width * s, end.height * s, angle);
+      if (slen > 0.01f) Draw.rect(laser, (x1 + ex) / 2f, (y1 + ey) / 2f, slen, laser.height * s, angle);
    }
 
    public class MirrorBuild extends Building {
       /** angle the beam leaves at, degrees (0 = right, counter-clockwise) */
       public float angle = 45f;
-      /** current angle of the mirror bar (it is the same turned by 180 degrees) */
+      /** current angle of the mirror bar (its light end is the sprite's right end) */
       public float barRot = 0f;
       /** where the outgoing beam ends: the first powered block on its line, or null */
       public Building target;
@@ -184,8 +192,8 @@ public class BeamMirror extends Block {
             Vec2 n = Tmp.v1.trns(in, 1f).add(Tmp.v2.trns(this.angle, 1f));
             float normal = n.len2() < 0.0001f ? this.angle + 90f : n.angle();
             float want = normal + 90f;
-            // the bar looks the same turned half way round: take the nearer of the two
-            if (Angles.angleDist(this.barRot, want + 180f) < Angles.angleDist(this.barRot, want)) want += 180f;
+            // of the two ways the bar can lie, the one with its light end (the sprite's right end) towards the outgoing beam
+            if (Angles.angleDist(want + 180f, this.angle) < Angles.angleDist(want, this.angle)) want += 180f;
             this.barRot = Angles.moveToward(this.barRot, want, 8f * Time.delta);
          }
       }
@@ -268,8 +276,11 @@ public class BeamMirror extends Block {
          // the bar and the hub over the beams
          Draw.z(Layer.power + 0.5f);
          Draw.rect(b.mirrorRegion, this.x, this.y, this.barRot);
-         Draw.z(Layer.power + 0.6f);
-         Draw.rect(b.hubRegion, this.x, this.y);
+         // the hub (Layer 3) is hidden in mirror_lep.ase: drawn only if its sprite is there
+         if (b.hubRegion.found()) {
+            Draw.z(Layer.power + 0.6f);
+            Draw.rect(b.hubRegion, this.x, this.y);
+         }
          Draw.z(Layer.block);
       }
 
