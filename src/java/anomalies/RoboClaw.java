@@ -1,8 +1,10 @@
 package anomalies;
 
 import arc.Core;
+import arc.func.Cons;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
 import arc.math.Mathf;
@@ -18,6 +20,7 @@ import mindustry.Vars;
 import mindustry.content.Fx;
 import mindustry.content.Items;
 import mindustry.content.UnitTypes;
+import mindustry.entities.EntityCollisions;
 import mindustry.entities.Units;
 import mindustry.gen.Building;
 import mindustry.gen.Groups;
@@ -58,6 +61,8 @@ public class RoboClaw extends Block {
    static final float W = 1f / 4f;
    /** ticks to open / close the claws */
    static final float CLAW_TIME = 16f;
+   /** ticks between looks over a whole area, and a timer value that means "look at once" */
+   static final float SCAN_TIME = 12f, SCAN_NOW = 100f;
 
    /** the arm in canvas px: the column it stands in, then the y of every joint from the shoulder to the last elbow */
    public float pivotX = 32f;
@@ -124,18 +129,36 @@ public class RoboClaw extends Block {
             new Part("segment2", 18, 88, 28, 74, 2, 0),
       };
       this.arm();
-      // whole state: {pick-up tile, drop tile, (mode, delay in seconds)}, tiles relative to this block
+      // whole state, see ClawBuild.state(): {pick-up corner, drop corner, (mode, delay), the other pick-up corner, the
+      // other drop corner, (flags, high part of the delay)}, tiles relative to this block; the first versions had three
       this.config(Point2[].class, (ClawBuild b, Point2[] p) -> {
          if (p.length < 3) return;
+         boolean full = p.length >= 6;
          b.from.set(p[0]);
          b.to.set(p[1]);
+         b.from2.set(full ? p[3] : p[0]);
+         b.to2.set(full ? p[4] : p[1]);
          int m = p[2].x;
          if (m != b.mode && b.state == ClawBuild.GO_FROM) b.mode = m;
          b.wantMode = m;
-         b.delay = Math.max(p[2].y, 0);
+         b.delay = Math.max(p[2].y + (full ? p[5].y << 15 : 0), 0);
+         b.emptyOnly = full && (p[5].x & 1) != 0;
+         b.srcTile = b.dstTile = null;
+         b.scanTimer = SCAN_NOW;
       });
    }
 
+   /** only the tiles turn with a rotated schematic, not the mode, the timer and the flags */
+   @Override
+   public Object pointConfig(Object config, Cons<Point2> transformer) {
+      if (!(config instanceof Point2[])) return super.pointConfig(config, transformer);
+      Point2[] old = (Point2[]) config, out = new Point2[old.length];
+      for (int i = 0; i < old.length; i++) {
+         out[i] = old[i].cpy();
+         if (i != 2 && i != 5 && old[i].x != NONE) transformer.get(out[i]);
+      }
+      return out;
+   }
    /** works out the segment lengths and the reach from the joints; call again after changing them */
    void arm() {
       int n = this.joints.length;
@@ -193,7 +216,16 @@ public class RoboClaw extends Block {
    public class ClawBuild extends Building {
       static final int GO_FROM = 0, GRAB = 1, GO_TO = 2, RELEASE = 3;
 
+      /** where to take from and where to put: opposite corners of an area, the same tile twice when it is one tile */
       public Point2 from = new Point2(NONE, NONE), to = new Point2(NONE, NONE);
+      public Point2 from2 = new Point2(NONE, NONE), to2 = new Point2(NONE, NONE);
+      /** blocks: leave a block that still has items in it */
+      public boolean emptyOnly;
+      /** areas: the tile the claw works with now, null = none found; found anew by findSource() and findDest() */
+      Tile srcTile, dstTile;
+      /** areas: the last tiles chosen (items and units go round the area), and the time since the last look over it */
+      int srcIdx = -1, dstIdx = -1;
+      float scanTimer = SCAN_NOW;
       public int mode = MODE_BLOCK, wantMode = MODE_BLOCK;
       public int state = GO_FROM;
       /** arm direction (degrees) and grip distance (world units) */
@@ -204,6 +236,8 @@ public class RoboClaw extends Block {
       final float[] dirs = new float[RoboClaw.this.joints.length], jx = new float[RoboClaw.this.joints.length],
             jy = new float[RoboClaw.this.joints.length];
       float endX, endY;
+      /** how far the load's middle is off the claws: at the edge of the reach a big block is held by its near side at first */
+      float offX, offY;
       /** claw spread, 0 closed .. 1 open */
       public float open = 0f;
       public float timer;
@@ -215,6 +249,9 @@ public class RoboClaw extends Block {
       public int itemAmount;
       /** client side: 0 = not choosing, 1 = choosing the pick-up tile, 2 = the drop tile */
       int picking;
+      /** client side: an area is chosen by two taps; its first corner, null = not tapped yet */
+      boolean pickArea;
+      Point2 corner;
 
       boolean hasFrom() {
          return this.from.x != NONE;
@@ -224,14 +261,155 @@ public class RoboClaw extends Block {
          return this.to.x != NONE;
       }
 
+      boolean areaFrom() {
+         return this.hasFrom() && !this.from.equals(this.from2);
+      }
+
+      boolean areaTo() {
+         return this.hasTo() && !this.to.equals(this.to2);
+      }
+
+      /** the tile to take from now */
       Tile fromTile() {
-         return this.hasFrom() ? Vars.world.tile(this.tile.x + this.from.x, this.tile.y + this.from.y) : null;
+         if (!this.hasFrom()) return null;
+         return this.areaFrom() ? this.srcTile : this.cell(this.from, this.from2, 0);
       }
 
+      /** the tile to put onto now */
       Tile toTile() {
-         return this.hasTo() ? Vars.world.tile(this.tile.x + this.to.x, this.tile.y + this.to.y) : null;
+         if (!this.hasTo()) return null;
+         return this.areaTo() ? this.dstTile : this.cell(this.to, this.to2, 0);
       }
 
+      // ---------------------------------------------------------------- areas
+
+      int cells(Point2 a, Point2 b) {
+         return (Math.abs(a.x - b.x) + 1) * (Math.abs(a.y - b.y) + 1);
+      }
+
+      /** tile number i of the area, row by row from its bottom left corner */
+      Tile cell(Point2 a, Point2 b, int i) {
+         int w = Math.abs(a.x - b.x) + 1;
+         return Vars.world.tile(this.tile.x + Math.min(a.x, b.x) + i % w, this.tile.y + Math.min(a.y, b.y) + i / w);
+      }
+
+      boolean inside(int x, int y, Point2 a, Point2 b) {
+         int dx = x - this.tile.x, dy = y - this.tile.y;
+         return a.x != NONE && dx >= Math.min(a.x, b.x) && dx <= Math.max(a.x, b.x) && dy >= Math.min(a.y, b.y) && dy <= Math.max(a.y, b.y);
+      }
+
+      /** whether what stands on this tile has already been brought: the areas may overlap */
+      boolean delivered(int x, int y) {
+         return this.inside(x, y, this.to, this.to2);
+      }
+
+      boolean usable(Tile t) {
+         return t != null && t.build != this && this.canReach(t.worldx(), t.worldy());
+      }
+
+      /**
+       * Looks over the areas for something to take: sets srcTile, and for items dstTile too. Blocks and units: the one
+       * nearest to the claws; items: the next container in turn that has something for the drop place.
+       */
+      boolean findSource() {
+         Tile best = null;
+         float bestDst = Float.MAX_VALUE;
+         int n = this.hasFrom() ? this.cells(this.from, this.from2) : 0;
+         Building last = null;
+         for (int k = 0; k < n; k++) {
+            int i = this.mode == MODE_ITEM ? (this.srcIdx + 1 + k) % n : k;
+            Tile t = this.cell(this.from, this.from2, i);
+            if (t == null || t.build == this || this.areaFrom() && !this.usable(t)) continue;
+            if (this.mode != MODE_UNIT && (t.build == null || t.build == last)) continue;
+            // areas that overlap: items are not taken back out of a drop container
+            if (this.mode == MODE_ITEM && this.areaFrom() && this.delivered(t.x, t.y)) continue;
+            last = t.build;
+            this.srcTile = t;
+            if (this.mode == MODE_ITEM) {
+               if (this.findItemDest(this.itemSource())) {
+                  this.srcIdx = i;
+                  return true;
+               }
+            } else if (this.loadHere()) {
+               float d = Mathf.dst2(this.gripX(), this.gripY(), t.worldx(), t.worldy());
+               if (d < bestDst) {
+                  bestDst = d;
+                  best = t;
+               }
+            }
+         }
+         this.srcTile = best;
+         return best != null;
+      }
+
+      /** finds a block of the drop area that takes some item of src */
+      boolean findItemDest(Building src) {
+         if (src == null) return false;
+         if (!this.areaTo()) return this.itemToTake(src, this.itemDest()) != null;
+         int n = this.cells(this.to, this.to2);
+         Building last = null;
+         for (int k = 0; k < n; k++) {
+            int i = (this.dstIdx + 1 + k) % n;
+            Tile t = this.cell(this.to, this.to2, i);
+            if (!this.usable(t) || t.build == null || t.build == last) continue;
+            last = t.build;
+            this.dstTile = t;
+            if (this.itemToTake(src, this.itemDest()) != null) {
+               this.dstIdx = i;
+               return true;
+            }
+         }
+         this.dstTile = null;
+         return false;
+      }
+
+      /** finds a tile of the drop area for the load in the claws; blocks fill the area row by row, the rest goes round it */
+      Tile findDest() {
+         int n = this.cells(this.to, this.to2);
+         boolean block = this.payload instanceof BuildPayload;
+         for (int k = 0; k < n; k++) {
+            int i = block ? k : (this.dstIdx + 1 + k) % n;
+            Tile t = this.cell(this.to, this.to2, i);
+            if (this.fits(t)) {
+               this.dstIdx = i;
+               return t;
+            }
+         }
+         return null;
+      }
+
+      /** whether the load can be put onto this tile of the drop area now */
+      boolean fits(Tile t) {
+         if (!this.usable(t)) return false;
+         Building b = t.build;
+         if (this.itemAmount > 0) {
+            return this.item != null && b != null && b.team == this.team && this.give(b, this.item, this.itemAmount, false) > 0;
+         }
+         if (this.payload == null) return false;
+         if (b != null && b.team == this.team && takesPayloads(b)) return b.acceptPayload(b, this.payload);
+         if (this.payload instanceof BuildPayload) {
+            Block block = ((BuildPayload) this.payload).block();
+            int s = block.size, o = (s - 1) / 2;
+            // the whole block inside the area, if the area is big enough for it; nothing standing there is replaced
+            boolean whole = Math.abs(this.to.x - this.to2.x) + 1 >= s && Math.abs(this.to.y - this.to2.y) + 1 >= s;
+            for (int dx = 0; dx < s; dx++) {
+               for (int dy = 0; dy < s; dy++) {
+                  int x = t.x - o + dx, y = t.y - o + dy;
+                  Tile other = Vars.world.tile(x, y);
+                  if (other == null || other.build != null || whole && !this.delivered(x, y)) return false;
+               }
+            }
+            return Build.validPlace(block, this.team, t.x, t.y, ((BuildPayload) this.payload).build.rotation, false);
+         }
+         if (this.payload instanceof UnitPayload) {
+            Unit u = ((UnitPayload) this.payload).unit;
+            if (u.type.flying) return true;
+            EntityCollisions.SolidPred solid = u.solidity();
+            if (solid != null && solid.solid(t.x, t.y)) return false;
+            return Units.count(t.worldx(), t.worldy(), u.physicSize(), Unit::isGrounded) == 0;
+         }
+         return false;
+      }
       boolean holding() {
          return this.payload != null || this.itemAmount > 0;
       }
@@ -245,10 +423,12 @@ public class RoboClaw extends Block {
       Payload carriedToTake() {
          Tile t = this.fromTile();
          if (t == null || t.build == null || t.build == this || t.build.team != this.team || !takesPayloads(t.build)) return null;
+         if (this.delivered(t.x, t.y)) return null;
          Payload p = t.build.getPayload();
          if (this.mode == MODE_BLOCK && p instanceof BuildPayload) {
             BuildPayload bp = (BuildPayload) p;
-            return bp.block().size <= RoboClaw.this.maxBlockSize && bp.build.team == this.team && !(bp.block() instanceof CoreBlock) ? p : null;
+            return bp.block().size <= RoboClaw.this.maxBlockSize && bp.build.team == this.team && !(bp.block() instanceof CoreBlock)
+                  && !this.stillFull(bp.build) ? p : null;
          }
          if (this.mode == MODE_UNIT && p instanceof UnitPayload) {
             Unit un = ((UnitPayload) p).unit;
@@ -262,8 +442,14 @@ public class RoboClaw extends Block {
          if (t == null || t.build == null) return null;
          Building b = t.build;
          if (b == this || b.team != this.team || b.block.size > RoboClaw.this.maxBlockSize || !b.canPickup() || b.block instanceof CoreBlock) return null;
-         if (b.block instanceof RoboClaw) return null;
+         if (b.block instanceof RoboClaw || this.stillFull(b)) return null;
+         if (this.delivered(t.x, t.y) || this.delivered(b.tile.x, b.tile.y)) return null;
          return b;
+      }
+
+      /** a block that must be emptied before the claw takes it */
+      boolean stillFull(Building b) {
+         return this.emptyOnly && b.block.hasItems && b.items != null && b.items.total() > 0;
       }
 
       Unit unitToTake() {
@@ -271,7 +457,14 @@ public class RoboClaw extends Block {
          if (t == null) return null;
          return Units.closest(this.team, t.worldx(), t.worldy(), Vars.tilesize * 1.2f,
                u -> RoboClaw.this.carriableUnits.contains(u.type) && !u.isPlayer() && u.type.allowedInPayloads && !u.dead
-                     && u.isAdded());
+                     && u.isAdded() && this.unitInPlace(u));
+      }
+
+      /** with a pick-up area, only the units inside it; and never one that has already been brought */
+      boolean unitInPlace(Unit u) {
+         boolean in = this.inside(u.tileX(), u.tileY(), this.from, this.from2);
+         if (this.areaFrom()) return in && !this.delivered(u.tileX(), u.tileY());
+         return in || !this.delivered(u.tileX(), u.tileY());
       }
 
       Building itemSource() {
@@ -435,6 +628,23 @@ public class RoboClaw extends Block {
          return d >= RoboClaw.this.gripMin * W && d <= RoboClaw.this.reach + 0.01f;
       }
 
+      /**
+       * Whether the claw works with the chosen tile t, the load's middle being at the point. The tile being in reach is
+       * enough: a block's middle may lie further out than the tile, then the arm stretches as far as it goes and takes the
+       * block by its near side (or sets it down from there).
+       */
+      boolean worksAt(Tile t, float px, float py) {
+         return t != null && (this.canReach(t.worldx(), t.worldy()) || this.canReach(px, py));
+      }
+
+      /** slides the load toward this offset from the claws; true once it is there */
+      boolean shiftLoad(float ox, float oy) {
+         Tmp.v3.set(this.offX, this.offY).approachDelta(Tmp.v2.set(ox, oy), 1.2f);
+         this.offX = Tmp.v3.x;
+         this.offY = Tmp.v3.y;
+         return Mathf.within(this.offX, this.offY, ox, oy, 0.2f);
+      }
+
       float gripX() {
          return this.x + Angles.trnsx(this.rot, this.dist);
       }
@@ -448,10 +658,15 @@ public class RoboClaw extends Block {
       @Override
       public void updateTile() {
          Vec2 aim = Tmp.v4;
+         this.scanTimer += Time.delta;
          switch (this.state) {
             case GO_FROM: {
                this.open = Mathf.approachDelta(this.open, 1f, 1f / CLAW_TIME);
                if (this.wantMode != this.mode) this.mode = this.wantMode;
+               Tile before = this.srcTile;
+               boolean load = this.hasLoad();
+               // another block of the area: its own time starts (units walk from tile to tile, theirs goes on)
+               if (this.areaFrom() && this.srcTile != before && this.mode != MODE_UNIT) this.waited = 0f;
                if (!this.aimPoint(aim)) {
                   this.waited = 0f;
                   this.moveArm(this.x + Angles.trnsx(this.rot, RoboClaw.this.gripRest * W), this.y + Angles.trnsy(this.rot, RoboClaw.this.gripRest * W));
@@ -459,9 +674,9 @@ public class RoboClaw extends Block {
                }
                boolean there = this.moveArm(aim.x, aim.y);
                // the timer runs from when there is something to take at the pick-up tile, and starts over if it goes
-               if (this.hasLoad()) this.waited += Time.delta;
+               if (load) this.waited += Time.delta;
                else this.waited = 0f;
-               if (there && this.open >= 1f && this.waited >= this.delay * 60f && this.canReach(aim.x, aim.y) && this.tryGrab()) {
+               if (load && there && this.open >= 1f && this.waited >= this.delay * 60f && this.worksAt(this.fromTile(), aim.x, aim.y) && this.tryGrab(aim.x, aim.y)) {
                   this.state = GRAB;
                   this.timer = 0f;
                   this.waited = 0f;
@@ -470,7 +685,11 @@ public class RoboClaw extends Block {
             }
             case GRAB: {
                this.open = Mathf.approachDelta(this.open, 0f, 1f / CLAW_TIME);
-               if (this.open <= 0f) this.state = GO_TO;
+               if (this.open <= 0f) {
+                  this.state = GO_TO;
+                  this.scanTimer = SCAN_NOW;
+                  if (this.payload != null) this.dstTile = null;
+               }
                break;
             }
             case GO_TO: {
@@ -479,12 +698,31 @@ public class RoboClaw extends Block {
                   this.state = RELEASE;
                   break;
                }
-               if (!this.aimPoint(aim)) break;
-               if (this.moveArm(aim.x, aim.y)) {
+               if (this.areaTo() && this.scanTimer >= SCAN_TIME) {
+                  // the place may be taken by now; with nowhere to go the claw waits over the last one
+                  this.scanTimer = 0f;
+                  if (this.dstTile == null || !this.fits(this.dstTile)) {
+                     Tile found = this.findDest();
+                     if (found != null) this.dstTile = found;
+                  }
+               }
+               if (!this.aimPoint(aim)) {
+                  this.shiftLoad(0f, 0f);
+                  break;
+               }
+               float ax = aim.x, ay = aim.y;
+               boolean arrived = this.moveArm(ax, ay) && this.worksAt(this.toTile(), ax, ay);
+               if (arrived && this.payload != null) {
+                  this.pose();
+                  arrived = this.shiftLoad(ax - this.endX, ay - this.endY);
+               } else {
+                  this.shiftLoad(0f, 0f);
+               }
+               if (arrived) {
                   this.timer += Time.delta;
                   if (this.timer >= 6f) {
                      this.timer = 0f;
-                     if (this.canReach(aim.x, aim.y) && this.tryDrop()) {
+                     if ((!this.areaTo() || this.fits(this.dstTile)) && this.tryDrop()) {
                         this.state = RELEASE;
                      }
                   }
@@ -493,13 +731,16 @@ public class RoboClaw extends Block {
             }
             case RELEASE: {
                this.open = Mathf.approachDelta(this.open, 1f, 1f / CLAW_TIME);
-               if (this.open >= 1f) this.state = GO_FROM;
+               if (this.open >= 1f) {
+                  this.state = GO_FROM;
+                  this.scanTimer = SCAN_NOW;
+               }
                break;
             }
          }
          if (this.payload != null) {
             this.pose();
-            this.payload.set(this.endX, this.endY, this.payloadRotation());
+            this.payload.set(this.endX + this.offX, this.endY + this.offY, this.payloadRotation());
          }
       }
 
@@ -509,15 +750,28 @@ public class RoboClaw extends Block {
          return 0f;
       }
 
-      /** whether there is something at the pick-up tile that the claw would take in the current mode */
+      /** whether there is something to take in the current mode; with areas, looks for it when the last find is gone */
       boolean hasLoad() {
+         boolean area = this.areaFrom() || this.mode == MODE_ITEM && this.areaTo();
+         if (this.loadHere()) {
+            // when it goes, look again at once
+            this.scanTimer = SCAN_NOW;
+            return true;
+         }
+         if (!area || this.scanTimer < SCAN_TIME) return false;
+         this.scanTimer = 0f;
+         return this.findSource();
+      }
+
+      /** whether there is something at the current pick-up tile that the claw would take in the current mode */
+      boolean loadHere() {
          if (this.mode == MODE_ITEM) return this.itemToTake(this.itemSource(), this.itemDest()) != null;
          if (this.carriedToTake() != null) return true;
          return this.mode == MODE_UNIT ? this.unitToTake() != null : this.blockToTake() != null;
       }
 
       /** takes what is under the claws; true if something was taken */
-      boolean tryGrab() {
+      boolean tryGrab(float px, float py) {
          switch (this.mode) {
             case MODE_BLOCK:
             case MODE_UNIT: {
@@ -556,6 +810,12 @@ public class RoboClaw extends Block {
                this.itemAmount = got;
                break;
             }
+         }
+         this.offX = this.offY = 0f;
+         if (this.payload != null) {
+            this.pose();
+            this.offX = px - this.endX;
+            this.offY = py - this.endY;
          }
          Sounds.click.at(this.gripX(), this.gripY(), 0.8f, 0.6f);
          return true;
@@ -635,7 +895,7 @@ public class RoboClaw extends Block {
          float z = Layer.flyingUnitLow - 1f;
          if (this.payload != null) {
             Draw.z(z - 0.1f);
-            this.payload.set(cx, cy, this.payloadRotation());
+            this.payload.set(cx + this.offX, cy + this.offY, this.payloadRotation());
             this.payload.draw();
          } else if (this.itemAmount > 0 && this.item != null) {
             Draw.z(z - 0.1f);
@@ -671,60 +931,112 @@ public class RoboClaw extends Block {
       public void drawConfigure() {
          super.drawConfigure();
          Drawf.dashCircle(this.x, this.y, RoboClaw.this.reach, this.team.color);
-         Tile f = this.fromTile(), t = this.toTile();
-         if (f != null) Drawf.square(f.worldx(), f.worldy(), Vars.tilesize * 0.6f, 0f, Pal.heal);
-         if (t != null) Drawf.square(t.worldx(), t.worldy(), Vars.tilesize * 0.6f, 0f, Pal.accent);
-         if (f != null && t != null) Drawf.dashLine(Pal.placing, f.worldx(), f.worldy(), t.worldx(), t.worldy());
+         this.drawAreas();
+         if (this.hasFrom() && this.hasTo()) {
+            Drawf.dashLine(Pal.placing, this.midX(this.from, this.from2), this.midY(this.from, this.from2), this.midX(this.to, this.to2), this.midY(this.to, this.to2));
+         }
+         if (this.picking != 0 && this.pickArea && this.corner != null) {
+            Tile m = Vars.world.tileWorld(Core.input.mouseWorldX(), Core.input.mouseWorldY());
+            if (m != null) this.drawArea(this.corner, this.bounded(m), this.picking == 1 ? Pal.heal : Pal.accent);
+         }
       }
 
       @Override
       public void drawSelect() {
          super.drawSelect();
-         Tile f = this.fromTile(), t = this.toTile();
-         if (f != null) Drawf.square(f.worldx(), f.worldy(), Vars.tilesize * 0.6f, 0f, Pal.heal);
-         if (t != null) Drawf.square(t.worldx(), t.worldy(), Vars.tilesize * 0.6f, 0f, Pal.accent);
+         this.drawAreas();
       }
 
+      float midX(Point2 a, Point2 b) {
+         return (this.tile.x + (a.x + b.x) / 2f) * Vars.tilesize;
+      }
+
+      float midY(Point2 a, Point2 b) {
+         return (this.tile.y + (a.y + b.y) / 2f) * Vars.tilesize;
+      }
+
+      void drawAreas() {
+         if (this.hasFrom()) this.drawArea(this.from, this.from2, Pal.heal);
+         if (this.hasTo()) this.drawArea(this.to, this.to2, Pal.accent);
+      }
+
+      /** one tile: a square; an area: its outline, with the tiles the arm gets to filled */
+      void drawArea(Point2 a, Point2 b, Color color) {
+         if (a.equals(b)) {
+            Drawf.square(this.midX(a, b), this.midY(a, b), Vars.tilesize * 0.6f, 0f, color);
+            return;
+         }
+         Draw.color(color, 0.22f);
+         for (int i = 0; i < this.cells(a, b); i++) {
+            Tile t = this.cell(a, b, i);
+            if (this.usable(t)) Fill.square(t.worldx(), t.worldy(), Vars.tilesize / 2f - 0.5f);
+         }
+         Draw.color();
+         float w = (Math.abs(a.x - b.x) + 1) * Vars.tilesize, h = (Math.abs(a.y - b.y) + 1) * Vars.tilesize;
+         Drawf.dashRect(color, this.midX(a, b) - w / 2f, this.midY(a, b) - h / 2f, w, h);
+      }
       // ---------------------------------------------------------------- menu
 
-      Point2[] state(Point2 f, Point2 t, int m) {
-         return this.state(f, t, m, this.delay);
+      /** the whole state for configure(); the delay is cut in two, since a point keeps only 16 bits a side when it is sent */
+      Point2[] state(Point2 f, Point2 f2, Point2 t, Point2 t2, int m, int d, boolean empty) {
+         return new Point2[]{f.cpy(), t.cpy(), new Point2(m, d & 0x7fff), f2.cpy(), t2.cpy(), new Point2(empty ? 1 : 0, d >> 15)};
       }
 
-      Point2[] state(Point2 f, Point2 t, int m, int d) {
-         return new Point2[]{new Point2(f.x, f.y), new Point2(t.x, t.y), new Point2(m, d)};
+      Point2[] stateMode(int m) {
+         return this.state(this.from, this.from2, this.to, this.to2, m, this.delay, this.emptyOnly);
       }
 
+      void choose(int what) {
+         this.picking = this.picking == what ? 0 : what;
+         this.corner = null;
+      }
       @Override
       public void buildConfiguration(Table table) {
          this.picking = 0;
+         this.corner = null;
+         this.pickArea = this.areaFrom() || this.areaTo();
          table.table(Styles.black6, t -> {
             t.margin(6f);
             t.defaults().size(110f, 40f).pad(2f);
             String[] keys = {"anomalies.claw.blocks", "anomalies.claw.units", "anomalies.claw.items"};
             for (int i = 0; i < 3; i++) {
                int m = i;
-               t.button(Core.bundle.get(keys[i]), Styles.togglet, () -> this.configure(this.state(this.from, this.to, m)))
+               t.button(Core.bundle.get(keys[i]), Styles.togglet, () -> this.configure(this.stateMode(m)))
                      .checked(btn -> this.wantMode == m);
             }
             t.row();
-            t.button(Core.bundle.get("anomalies.claw.from"), Styles.togglet, () -> this.picking = this.picking == 1 ? 0 : 1)
+            t.button(Core.bundle.get("anomalies.claw.from"), Styles.togglet, () -> this.choose(1))
                   .checked(btn -> this.picking == 1);
-            t.button(Core.bundle.get("anomalies.claw.to"), Styles.togglet, () -> this.picking = this.picking == 2 ? 0 : 2)
+            t.button(Core.bundle.get("anomalies.claw.to"), Styles.togglet, () -> this.choose(2))
                   .checked(btn -> this.picking == 2);
             t.button(Core.bundle.get("anomalies.claw.clear"), Styles.cleart,
-                  () -> this.configure(this.state(new Point2(NONE, NONE), new Point2(NONE, NONE), this.wantMode)));
+                  () -> {
+                     Point2 none = new Point2(NONE, NONE);
+                     this.configure(this.state(none, none, none, none, this.wantMode, this.delay, this.emptyOnly));
+                  });
             t.row();
+            // off: "from" and "to" are one tile each, on: two taps choose the corners of an area
+            t.button(Core.bundle.get("anomalies.claw.area"), Styles.togglet, () -> {
+               this.pickArea = !this.pickArea;
+               this.corner = null;
+            }).checked(btn -> this.pickArea).colspan(3).size(338f, 40f);
+            t.row();
+            arc.scene.ui.CheckBox empty = t.check(Core.bundle.get("anomalies.claw.empty"), this.emptyOnly,
+                  on -> this.configure(this.state(this.from, this.from2, this.to, this.to2, this.wantMode, this.delay, on)))
+                  .colspan(3).size(338f, 48f).disabled(c -> this.wantMode != MODE_BLOCK).get();
+            empty.getLabel().setWrap(true);
+            empty.getLabelCell().growX();
             t.row();
             // the timer: how long the load lies at the pick-up tile before the claw takes it
             t.add(Core.bundle.get("anomalies.claw.delay")).colspan(2).width(224f).right();
             t.field(String.valueOf(this.delay), arc.scene.ui.TextField.TextFieldFilter.digitsOnly, s -> {
                if (s.isEmpty() || s.length() > 9) return;
                int d = Integer.parseInt(s);
-               if (d != this.delay) this.configure(this.state(this.from, this.to, this.wantMode, d));
+               if (d != this.delay) this.configure(this.state(this.from, this.from2, this.to, this.to2, this.wantMode, d, this.emptyOnly));
             }).width(110f).left();
             t.row();
-            t.label(() -> this.picking == 0 ? "" : Core.bundle.get("anomalies.claw.pick")).colspan(3).size(330f, 24f);
+            t.label(() -> this.picking == 0 ? "" : Core.bundle.get(!this.pickArea ? "anomalies.claw.pick"
+                  : this.corner == null ? "anomalies.claw.corner1" : "anomalies.claw.corner2")).colspan(3).size(330f, 24f);
          });
       }
 
@@ -733,27 +1045,41 @@ public class RoboClaw extends Block {
          if (this.picking == 0) return false;
          Tile t = Vars.world.tileWorld(wx, wy);
          if (t == null) return true;
-         if (t.build == this) {
+         if (t.build == this && this.corner == null) {
             this.picking = 0;
             return true;
          }
-         // the grip must get where it will go in work: the middle of the block on the tile when it takes that block (or
-         // its items), or puts the load into it (payload conveyors and the like, or items); else the tile itself
-         Building on = t.build != null && t.build != this ? t.build : null;
-         boolean toBlock = on != null && (this.picking == 1 ? this.wantMode != MODE_UNIT || takesPayloads(on)
-               : this.wantMode == MODE_ITEM || takesPayloads(on));
-         boolean ok = toBlock ? this.canReach(on.x, on.y) : this.canReach(t.worldx(), t.worldy());
+         Point2 a, b;
+         if (this.pickArea) {
+            b = this.bounded(t);
+            if (this.corner == null) {
+               this.corner = b;
+               return true;
+            }
+            a = this.corner;
+            this.corner = null;
+         } else {
+            a = b = new Point2(t.x - this.tile.x, t.y - this.tile.y);
+         }
+         // a tile must be in reach, whatever stands on it now: the block may be gone or another one later; of an area at
+         // least one tile, the others are left alone
+         boolean ok = false;
+         for (int i = 0; i < this.cells(a, b) && !ok; i++) ok = this.usable(this.cell(a, b, i));
          if (!ok) {
             Vars.ui.showInfoToast(Core.bundle.get("anomalies.claw.far"), 1.5f);
             return true;
          }
-         Point2 p = new Point2(t.x - this.tile.x, t.y - this.tile.y);
-         if (this.picking == 1) this.configure(this.state(p, this.to, this.wantMode));
-         else this.configure(this.state(this.from, p, this.wantMode));
+         if (this.picking == 1) this.configure(this.state(a, b, this.to, this.to2, this.wantMode, this.delay, this.emptyOnly));
+         else this.configure(this.state(this.from, this.from2, a, b, this.wantMode, this.delay, this.emptyOnly));
          this.picking = 0;
          return true;
       }
 
+      /** the tile relative to this block, no further out than the reach */
+      Point2 bounded(Tile t) {
+         int max = Mathf.ceil(RoboClaw.this.reach / Vars.tilesize) + 1;
+         return new Point2(Mathf.clamp(t.x - this.tile.x, -max, max), Mathf.clamp(t.y - this.tile.y, -max, max));
+      }
       @Override
       public boolean onConfigureBuildTapped(Building other) {
          if (this.picking != 0) {
@@ -766,18 +1092,19 @@ public class RoboClaw extends Block {
       @Override
       public void onConfigureClosed() {
          this.picking = 0;
+         this.corner = null;
       }
 
       @Override
       public Object config() {
-         return this.state(this.from, this.to, this.wantMode);
+         return this.stateMode(this.wantMode);
       }
 
       // ---------------------------------------------------------------- saving
 
       @Override
       public byte version() {
-         return 3;
+         return 4;
       }
 
       @Override
@@ -797,6 +1124,9 @@ public class RoboClaw extends Block {
          if (this.payload != null) Payload.write(this.payload, write);
          write.i(this.delay);
          write.f(this.waited);
+         write.i(Point2.pack(this.from2.x, this.from2.y));
+         write.i(Point2.pack(this.to2.x, this.to2.y));
+         write.bool(this.emptyOnly);
       }
 
       @Override
@@ -806,6 +1136,8 @@ public class RoboClaw extends Block {
          Point2 f = Point2.unpack(read.i()), t = Point2.unpack(read.i());
          this.from.set(f);
          this.to.set(t);
+         this.from2.set(f);
+         this.to2.set(t);
          this.mode = read.b();
          this.wantMode = read.b();
          this.state = read.b();
@@ -820,6 +1152,11 @@ public class RoboClaw extends Block {
          if (revision >= 2) {
             this.delay = revision >= 3 ? read.i() : read.s();
             this.waited = read.f();
+         }
+         if (revision >= 4) {
+            this.from2.set(Point2.unpack(read.i()));
+            this.to2.set(Point2.unpack(read.i()));
+            this.emptyOnly = read.bool();
          }
       }
    }
