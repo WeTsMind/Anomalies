@@ -95,7 +95,9 @@ public class AnomalyMod extends Mod {
    public static Block leadWall;
    public static Block glumiteWall;
    public static Block aquatiumWall;
+   public static Block efernumWall;
    public static Item antiTankExplosive;
+   public static Item efernumAlloy;
    public static ModuleBlock explosionModule;
    public static ModuleBlock shieldModule;
    public static Block fuelGenerator;
@@ -115,7 +117,8 @@ public class AnomalyMod extends Mod {
    public static Block omniNode;
    public static Block beamMirror;
    public static Block roboClaw;
-   public static Block catapult;
+   public static Block extendedClaw;
+   public static Block explosiveMixer;
    public static Block smallPayloadConveyor;
    public static Block berylliumCrucible;
    public static Block minigunTurret;
@@ -346,39 +349,16 @@ public class AnomalyMod extends Mod {
          this.hammerOnTop = true;
          this.consumePower(50.0F / ImpactQuarry.STRIKE_TIME);
       }};
-      // jackhammer drill: the same strikes, split ore and effects, but no fuel, slower, cheap, and its rhombus hammer rises before each strike
-      jackhammerDrill = new ImpactQuarry("jackhammer-drill") {{
-         this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 20}));
-         this.needsFuel = false;
-         this.health = 160;
-         this.rates.clear();
-         this.rates.put(Items.lead, 0.30F);
-         this.rates.put(Items.copper, 0.30F);
-         this.rates.put(AnomalyMod.gold, 0.20F);
-         this.rates.put(Items.sand, 0.60F);
-         this.rates.put(Items.coal, 0.60F);
-         this.rates.put(AnomalyMod.chondrite, 0.60F);
-         this.rates.put(AnomalyMod.quartz, 0.60F);
-         this.rates.put(Items.scrap, 0.50F);
-      }};
-      // automatic impact drill: like the jackhammer drill (no fuel, rising hammer), faster and takes titanium and ruby
-      autoImpactDrill = new ImpactQuarry("auto-impact-drill") {{
-         this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 30, Items.graphite, 15}));
-         this.needsFuel = false;
-         this.hammerOnTop = false; // the hammer sits under the body (Layer 2), over the base
-         this.health = 220;
-         this.rates.clear();
-         this.rates.put(Items.lead, 0.45F);
-         this.rates.put(Items.copper, 0.45F);
-         this.rates.put(AnomalyMod.gold, 0.35F);
-         this.rates.put(Items.sand, 0.78F);
-         this.rates.put(Items.coal, 0.78F);
-         this.rates.put(AnomalyMod.chondrite, 0.78F);
-         this.rates.put(AnomalyMod.quartz, 0.78F);
-         this.rates.put(Items.scrap, 0.55F);
-         this.rates.put(Items.titanium, 0.30F);
-         this.rates.put(AnomalyMod.ruby, 0.28F);
-      }};
+      // jackhammer drill (drill1.ase): a plain spinning 2x2 drill (vanilla Drill: base, -rotator spinning, -top), cheap and slow
+      jackhammerDrill = new SpinDrill("jackhammer-drill", 600.0F, Items.lead, Items.copper, AnomalyMod.gold, Items.sand, Items.coal,
+            AnomalyMod.chondrite, AnomalyMod.quartz, Items.scrap);
+      jackhammerDrill.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 20}));
+      jackhammerDrill.health = 160;
+      // automatic drill (drill2.ase; the internal name stays for old saves): a spinning 2x2 drill, faster, also takes titanium and ruby
+      autoImpactDrill = new SpinDrill("auto-impact-drill", 400.0F, Items.lead, Items.copper, AnomalyMod.gold, Items.sand, Items.coal,
+            AnomalyMod.chondrite, AnomalyMod.quartz, Items.scrap, Items.titanium, AnomalyMod.ruby);
+      autoImpactDrill.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 30, Items.graphite, 15}));
+      autoImpactDrill.health = 220;
       // created after ruby and quartz exist: its cost uses them
       wallBreaker = new WallBreaker("wall-breaker");
       // stash: a 2x2 storage for 400 items (each kind), like the vanilla container; the CELL layer (stash-team) is
@@ -403,7 +383,7 @@ public class AnomalyMod extends Mod {
             };
          }
       };
-      // cache ("схрон", scron.ase): a 3x3 storage for 1500 items (each kind), like the vanilla vault
+      // cache (shown as "Склеп" / Crypt, sklep.ase; the internal name stays for old saves): a 3x3 storage for 1500 items (each kind), like the vanilla vault
       cache = new mindustry.world.blocks.storage.StorageBlock("cache") {
          {
             this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{Items.titanium, 50, AnomalyMod.goldNugget, 20}));
@@ -473,6 +453,10 @@ public class AnomalyMod extends Mod {
          this.flammability = 0.3F;
          this.cost = 1.2F;
       }};
+      // efernum alloy (efernum.ase): an alloy, not mined; nothing makes it yet
+      efernumAlloy = new Item("efernum-alloy", Color.valueOf("9caf88")) {{
+         this.cost = 1.2F;
+      }};
       // garden bed (2x2): 20 carbon dioxide/s + 80 power/s -> 5 potatoes every 10 seconds, the potatoes grow with the timer
       potatoFarm = new PotatoFarm("potato-farm", potato, carbonDioxide);
       // bioreactor (3x3): 10 potatoes every 3 seconds -> 2000 power/s, green liquid swirls and bubbles in the ring
@@ -505,6 +489,12 @@ public class AnomalyMod extends Mod {
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{aquatium, 24}));
          this.size = 2;
          this.health = 1800;
+      }};
+      // efernum wall (2x2): 4000 health, no modules; may throw the unit that attacks it 2 tiles away for 300 damage
+      efernumWall = new EfernumWall("efernum-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{efernumAlloy, 24}));
+         this.size = 2;
+         this.health = 4000;
       }};
       // lead wall (2x2): 650 health, no modules; like plastanium walls it blocks power node lasers and absorbs lasers
       leadWall = new mindustry.world.blocks.defense.Wall("lead-wall") {{
@@ -578,8 +568,8 @@ public class AnomalyMod extends Mod {
       beamMirror = new BeamMirror("beam-mirror");
       // robo claw: carries blocks, tier-1 units or items between two chosen tiles as far as its arm reaches
       roboClaw = new RoboClaw("robo-claw");
-      // catapult: a small mass driver, throws cargo boxes to another catapult within 40 tiles
-      catapult = new Catapult("catapult");
+      // extended claw: the same with two elbows, 3x3 blocks, tier-2 units and 45 items
+      extendedClaw = new ExtendedClaw("extended-claw");
       // beryllium crucible (beryltiegel.ase): 3 glumite -> 2 beryllium, 40 power/s; the coil (-top, heat layer) glows while it works
       berylliumCrucible = new GenericCrafter("beryllium-crucible") {
          {
@@ -599,6 +589,23 @@ public class AnomalyMod extends Mod {
             heat.sinMag = 0.2F;
             // bottom to top as in the .ase: background, heat, base
             this.drawer = new DrawMulti(new DrawRegion("-background"), heat, new DrawDefault());
+         }
+      };
+      // anti-tank explosive mixer (blastcreator.ase): 2 lead + 3 sand + 2 carbonaceous chondrite + 20 water/s -> 1 anti-tank
+      // explosive, 70 power/s; while it works a red liquid boils in the window between the two layers
+      explosiveMixer = new GenericCrafter("explosive-mixer") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 40, Items.silicon, 30, Items.graphite, 40, Items.copper, 20}));
+            this.size = 3;
+            this.health = 360;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 10;
+            this.liquidCapacity = 40.0F;
+            this.consumeItems(ItemStack.with(new Object[]{Items.lead, 2, Items.sand, 3, AnomalyMod.chondrite, 2}));
+            this.consumeLiquid(mindustry.content.Liquids.water, 20.0F / 60.0F);
+            this.consumePower(70.0F / 60.0F);
+            this.outputItem = new ItemStack(AnomalyMod.antiTankExplosive, 1);
+            this.drawer = new DrawMulti(new DrawRegion("-bottom"), new DrawBoiling(), new DrawDefault());
          }
       };
       // small payload conveyor: a 2x2 vanilla-like payload conveyor with a glow while it moves
@@ -680,4 +687,5 @@ public class AnomalyMod extends Mod {
       } catch (Throwable var1) {
       }
    }
+
 }

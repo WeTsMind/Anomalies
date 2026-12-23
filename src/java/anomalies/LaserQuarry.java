@@ -21,7 +21,7 @@ import mindustry.world.Tile;
  * rate / 9 items per second of its ore, so it mines every ore under it at once. Same placement rule, "Drills:" panel and
  * ore icons as the impact drills ({@link ImpactQuarry}).
  *
- * Sprites from laser_cj.aseprite: laser-quarry-bottom.png (Layer 1) under laser-quarry.png (Layer 3).
+ * Sprites from laser_drill.ase: laser-quarry-bottom.png (Layer 1, the frame) under laser-quarry.png (Layer 2, the cross).
  * While powered a purple pulsing laser point glows over the middle; every mined item throws purple glowing sparks
  * out from under the quarry.
  */
