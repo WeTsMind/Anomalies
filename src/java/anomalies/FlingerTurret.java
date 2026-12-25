@@ -18,11 +18,10 @@ import mindustry.world.meta.BuildVisibility;
 
 /**
  * Flinger: a cheap 1x1 item turret (30 copper) fed with copper, scrap or graphite; fires every 0.85 s, range 19 blocks.
- * Sprites are cut from flinger.ase, all on a 64x64 canvas (4 px = 1 world unit) whose centre is the rotation centre:
- * - flinger-base.png the base; flinger.png the head (does not move);
- * - flinger-barrel.png the barrel, drawn under the head, kicks back a little at every shot;
- * - flinger-gear.png the two gears beside the barrel (13x13, the centre of the sprite is the pivot), drawn under the barrel;
- *   they spin at every shot (the left one and the right one in opposite directions, like meshing gears) and slow down.
+ * Sprites are cut from thrower.ase, on a 64x64 canvas (4 px = 1 world unit) whose centre is the rotation centre, the middle
+ * of the head:
+ * - flinger-base.png the base; flinger.png the head (Layer 1, does not move);
+ * - flinger-barrel.png the barrel (Layer 2), drawn under the head, kicks back a little at every shot.
  * Ammo: copper 8 damage, scrap 7 damage + shards, graphite 13 damage.
  */
 public class FlingerTurret extends ItemTurret {
@@ -30,14 +29,8 @@ public class FlingerTurret extends ItemTurret {
    static final float KICK = 1.5F;
    /** how long the kick lasts, ticks */
    static final float KICK_TIME = 18.0F;
-   /** gear pivots (local units: x to the side, y forward) */
-   static final float GEAR_X = 2.375F, GEAR_Y = 2.375F;
-   /** gear spin right after a shot, degrees per tick; it slows down to 0 */
-   static final float GEAR_SPIN = 14.0F;
-   /** how fast the gear spin dies down, per tick */
-   static final float GEAR_SLOW = 0.04F;
 
-   TextureRegion barrelRegion, gearRegion;
+   TextureRegion barrelRegion;
 
    public FlingerTurret(String name) {
       super(name);
@@ -49,7 +42,7 @@ public class FlingerTurret extends ItemTurret {
       this.range = 152.0F; // 19 blocks
       this.rotateSpeed = 8.0F;
       this.recoil = 0.0F; // the head stays in place, only the barrel kicks back
-      this.shootY = 6.0F; // the tip of the barrel
+      this.shootY = 6.75F; // the tip of the barrel
       this.inaccuracy = 1.0F;
       this.targetAir = true;
       this.targetGround = true;
@@ -112,7 +105,6 @@ public class FlingerTurret extends ItemTurret {
    public void load() {
       super.load();
       this.barrelRegion = Core.atlas.find(this.name + "-barrel");
-      this.gearRegion = Core.atlas.find(this.name + "-gear");
       if (Core.atlas.has(this.name + "-icon")) {
          TextureRegion icon = Core.atlas.find(this.name + "-icon");
          this.fullIcon = icon;
@@ -123,41 +115,24 @@ public class FlingerTurret extends ItemTurret {
    public class FlingerBuild extends ItemTurret.ItemTurretBuild {
       float lastHeat;
       float shotTime = -100000.0F;
-      /** gear angle and its current spin speed, degrees / degrees per tick */
-      float gearRot, gearSpin;
 
       public FlingerBuild() {
          super();
-      }
-
-      @Override
-      public void updateTile() {
-         super.updateTile();
-         this.gearSpin = Mathf.approachDelta(this.gearSpin, 0.0F, GEAR_SPIN * GEAR_SLOW);
-         this.gearRot = Mathf.mod(this.gearRot + this.gearSpin * Time.delta, 360.0F);
       }
 
       public void draw() {
          // a shot: the heat of the turret jumps up
          if (this.heat - this.lastHeat > 0.5F) {
             this.shotTime = Time.time;
-            this.gearSpin = GEAR_SPIN;
          }
          this.lastHeat = this.heat;
          float k = (float)Math.pow((double)Mathf.clamp(1.0F - (Time.time - this.shotTime) / KICK_TIME), 1.6D) * KICK;
          float r = this.rotation - 90.0F;
          float c = Mathf.cosDeg(this.rotation), s = Mathf.sinDeg(this.rotation);
 
-         // gears and barrel go on the head's own layer, right before the head: under their own head, never under a neighbour
+         // the barrel goes on the head's own layer, right before the head: under its own head, never under a neighbour
          float z = Draw.z();
          Draw.z(Layer.turret);
-         if (FlingerTurret.this.gearRegion.found()) {
-            for (int side = -1; side <= 1; side += 2) {
-               // local (x to the side, y forward) -> world
-               float gx = this.x + c * GEAR_Y + s * GEAR_X * side, gy = this.y + s * GEAR_Y - c * GEAR_X * side;
-               Draw.rect(FlingerTurret.this.gearRegion, gx, gy, r + side * this.gearRot);
-            }
-         }
          if (FlingerTurret.this.barrelRegion.found()) {
             Draw.rect(FlingerTurret.this.barrelRegion, this.x - c * k, this.y - s * k, r);
          }

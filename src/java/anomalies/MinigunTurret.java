@@ -58,6 +58,9 @@ public class MinigunTurret extends ItemTurret {
    public float barrelRecoil = 1.25F;
    /** ticks of non-stop fire before the barrels start to heat up */
    public float heatDelay = 600.0F;
+   /** it starts firing at this part of its full rate, and works up to the full rate in spinUp ticks of fire; spinDown ticks
+    * without fire take it all the way back */
+   public float startRate = 0.2F, spinUp = 180.0F, spinDown = 120.0F;
 
    public MinigunTurret(String name) {
       super(name);
@@ -66,7 +69,7 @@ public class MinigunTurret extends ItemTurret {
       this.size = 3;
       this.health = (int)this.mountHealth;
       this.range = 20 * Vars.tilesize;
-      // 7 shots per second
+      // 7 shots per second once it has worked up to its full rate (see startRate)
       this.reload = 60.0F / 7.0F;
       this.rotateSpeed = 6.0F;
       this.maxAmmo = 100;

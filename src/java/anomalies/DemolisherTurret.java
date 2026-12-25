@@ -21,7 +21,7 @@ import mindustry.world.meta.BuildVisibility;
 /**
  * Demolisher: a 2x2 item turret, one shot every 1.5 seconds. Sprites: base002.png (the base, shared with the Destroyer), demolisher-barrel.png (the barrel,
  * drawn UNDER the head and kicking back when it fires), demolisher.png (the head), demolisher-bullet.png (the glowing shell),
- * both big ones share a 256x256 canvas (4 px = 1 world unit) whose centre is the turret's rotation centre.
+ * cut from demoltion_gun.ase (Layer 2 the barrel, Layer 1 the head); both big ones share a 256x256 canvas (4 px = 1 world unit) whose centre is the turret's rotation centre.
  * Ammo: tratat 75 damage + pushes enemy units back half a block; titanium 50 damage + slows the hit unit by 25%; thorium 75 damage.
  */
 public class DemolisherTurret extends ItemTurret {
@@ -43,9 +43,9 @@ public class DemolisherTurret extends ItemTurret {
       this.range = 190.0F;
       this.rotateSpeed = 6.0F;
       this.recoil = 0.0F; // the head stays in place, only the barrel kicks back
-      // the shell starts at the end (bottom) of the slit in the barrel: row 86 of the 256x256 barrel sprite,
-      // (128 - 86) / 4 = 10.5 units in front of the texture centre, which sits LOWER units behind the pivot
-      this.shootY = 10.5F - LOWER;
+      // the shell starts at the end (bottom) of the slit in the barrel: row 101 of the 256x256 sprites,
+      // (128 - 101) / 4 = 6.75 units in front of the texture centre, which sits LOWER units behind the pivot
+      this.shootY = 6.75F - LOWER;
       this.inaccuracy = 0.0F;
       this.coolant = this.consume(new ConsumeLiquid(Liquids.cryofluid, 0.2F));
       this.targetAir = true;

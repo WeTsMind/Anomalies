@@ -18,28 +18,24 @@ import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Destroyer: a 2x2 item turret fed with copper, graphite or silicon; fires from both slits of the barrel at once every 0.55 s,
- * range 18 blocks. Sprites are cut from destroyer.ase, all on a 128x128 canvas (4 px = 1 world unit) whose centre is the
- * rotation centre; the base is base002.png (the same as the Demolisher's):
- * - destroyer.png the head (body); destroyer-barrel.png the barrel with its two slits, under the head;
- * - destroyer-gear.png the two small front gears beside the barrel (under it): they spin at every shot;
- * - destroyer-gear-big.png the two big rear gears under the head: they turn while the turret turns.
- * The whole head (barrel and gears with it) kicks back a little at every shot.
- * Ammo (per bullet, two bullets per shot): copper 20, graphite 30, silicon 25 and homing.
+ * Destroyer: a 2x2 item turret fed with copper, graphite or silicon; fires its two barrels in turn, each every 0.55 s,
+ * range 18 blocks. Sprites are cut from duopizdec.ase, on a 128x128 canvas (4 px = 1 world unit) whose centre is the
+ * rotation centre, the middle of the head; the base is base002.png (the same as the Demolisher's):
+ * - destroyer.png the head (Layer 2); destroyer-barrel-left / -right.png the barrels (Layers 5 and 4), under it.
+ * At every shot the barrel that fired kicks back, and the whole head a little.
+ * Ammo (per bullet): copper 20, graphite 30, silicon 25 and homing.
  */
 public class DestroyerTurret extends ItemTurret {
-   /** the two slits of the barrel: side offset, world units */
-   static final float SLIT_X = 1.875F;
-   /** front gears (local units: x to the side, y forward) */
-   static final float FRONT_X = 5.125F, FRONT_Y = 7.125F;
-   /** rear gears: the left and the right one sit a pixel apart in the drawing */
-   static final float REAR_LX = -4.375F, REAR_LY = -2.375F, REAR_RX = 4.125F, REAR_RY = -2.625F;
-   /** front gear spin right after a shot, degrees per tick, and how fast it dies down (per tick) */
-   static final float FRONT_SPIN = 16.0F, FRONT_SLOW = 0.045F;
-   /** rear gears turn this many degrees per degree the turret turns */
-   static final float REAR_RATIO = 3.0F;
+   /** the two barrels: side offset, world units */
+   static final float BARREL_X = 2.25F;
+   /** how far the barrels kick back into the head, world units, and for how long, ticks */
+   static final float KICK = 2.25F, KICK_TIME = 20.0F;
 
-   TextureRegion barrelRegion, gearRegion, bigGearRegion;
+   /** the tower turns around the middle of the base, its sprites sit this much lower (towards the back), world units */
+   static final float LOWER = 2.0F;
+
+   /** left, right */
+   final TextureRegion[] barrelRegions = new TextureRegion[2];
 
    public DestroyerTurret(String name) {
       super(name);
@@ -47,24 +43,22 @@ public class DestroyerTurret extends ItemTurret {
       this.health = 900;
       this.outlineIcon = false; // the sprites have their own outline
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.copper, 50, Items.graphite, 20}));
-      this.reload = 33.0F; // 0.55 s
+      this.reload = 16.5F; // each barrel every 0.55 s
       this.range = 144.0F; // 18 blocks
       this.rotateSpeed = 5.0F;
-      this.recoil = 1.25F; // a small kick of the whole head
+      this.recoil = 0.8F; // a small kick of the whole head
       this.recoilTime = 16.0F;
-      this.shootY = 10.5F; // the opening of the slits
+      this.shootY = 12.5F - LOWER; // the tips of the barrels
       this.inaccuracy = 0.0F;
       this.targetAir = true;
       this.targetGround = true;
       this.shootSound = Sounds.shoot;
       this.ammoUseEffect = Fx.casing2;
       this.ammoPerShot = 1;
-      this.maxAmmo = 40;
-      // both slits at once
+      this.maxAmmo = 80;
+      // the barrels in turn, left first
       ShootBarrel pattern = new ShootBarrel();
-      pattern.barrels = new float[]{-SLIT_X, 0.0F, 0.0F, SLIT_X, 0.0F, 0.0F};
-      pattern.shots = 2;
-      pattern.shotDelay = 0.0F;
+      pattern.barrels = new float[]{-BARREL_X, 0.0F, 0.0F, BARREL_X, 0.0F, 0.0F};
       this.shoot = pattern;
 
       this.ammo(new Object[]{
@@ -78,6 +72,7 @@ public class DestroyerTurret extends ItemTurret {
    /** a regular bullet that just reaches a little past the range */
    static BasicBulletType shot(float damage, float speed, Color front, Color back) {
       BasicBulletType b = new BasicBulletType(speed, damage);
+      b.ammoMultiplier = 4.0F; // a unit of ammo is one bullet
       b.width = 8.0F;
       b.height = 11.0F;
       b.lifetime = 150.0F / speed;
@@ -113,9 +108,8 @@ public class DestroyerTurret extends ItemTurret {
    public void load() {
       super.load();
       TurretPatch.base002(this);
-      this.barrelRegion = Core.atlas.find(this.name + "-barrel");
-      this.gearRegion = Core.atlas.find(this.name + "-gear");
-      this.bigGearRegion = Core.atlas.find(this.name + "-gear-big");
+      this.barrelRegions[0] = Core.atlas.find(this.name + "-barrel-left");
+      this.barrelRegions[1] = Core.atlas.find(this.name + "-barrel-right");
       if (Core.atlas.has(this.name + "-icon")) {
          TextureRegion icon = Core.atlas.find(this.name + "-icon");
          this.fullIcon = icon;
@@ -124,54 +118,33 @@ public class DestroyerTurret extends ItemTurret {
    }
 
    public class DestroyerBuild extends ItemTurret.ItemTurretBuild {
-      float lastHeat;
-      /** front gears: angle and current spin; rear gears: angle; the turret rotation on the previous update */
-      float frontRot, frontSpin, rearRot;
-      float lastRotation = Float.NaN;
+      int lastCounter;
+      /** when each barrel last fired */
+      final float[] shotTime = {-100000.0F, -100000.0F};
 
       public DestroyerBuild() {
          super();
       }
 
-      @Override
-      public void updateTile() {
-         super.updateTile();
-         // the rear gears follow the turning of the turret
-         if (!Float.isNaN(this.lastRotation)) {
-            this.rearRot = Mathf.mod(this.rearRot + DestroyerTurret.signed(this.rotation, this.lastRotation) * REAR_RATIO, 360.0F);
-         }
-         this.lastRotation = this.rotation;
-         this.frontSpin = Mathf.approachDelta(this.frontSpin, 0.0F, FRONT_SPIN * FRONT_SLOW);
-         this.frontRot = Mathf.mod(this.frontRot + this.frontSpin * Time.delta, 360.0F);
-      }
-
       public void draw() {
-         // a shot: the heat of the turret jumps up -> the front gears get a spin
-         if (this.heat - this.lastHeat > 0.5F) {
-            this.frontSpin = FRONT_SPIN;
+         // a shot: the turret counts them, and the count picks the barrel
+         if (this.barrelCounter != this.lastCounter) {
+            this.shotTime[Math.floorMod(this.barrelCounter - 1, 2)] = Time.time;
+            this.lastCounter = this.barrelCounter;
          }
-         this.lastHeat = this.heat;
-         float r = this.rotation - 90.0F;
          float c = Mathf.cosDeg(this.rotation), s = Mathf.sinDeg(this.rotation);
-         float ox = this.x + this.recoilOffset.x, oy = this.y + this.recoilOffset.y; // everything kicks back with the head
 
-         // gears and barrel go on the head's own layer, right before the head: under their own head, never under a neighbour
+         // the whole tower sits lower than the turning point
+         float px = -c * LOWER, py = -s * LOWER;
+         this.recoilOffset.add(px, py);
+
+         // the barrels go on the head's own layer, right before the head: under their own head, never under a neighbour;
+         // they kick back with the head and on top of that by themselves
          float z = Draw.z();
          Draw.z(Layer.turret);
-         // front gears (bottom), the left and the right one turn in opposite directions like meshing gears
-         if (DestroyerTurret.this.gearRegion.found()) {
-            for (int side = -1; side <= 1; side += 2) {
-               Draw.rect(DestroyerTurret.this.gearRegion, ox + c * FRONT_Y + s * FRONT_X * side, oy + s * FRONT_Y - c * FRONT_X * side, r + side * this.frontRot);
-            }
-         }
-         // the barrel
-         if (DestroyerTurret.this.barrelRegion.found()) {
-            Draw.rect(DestroyerTurret.this.barrelRegion, ox, oy, r);
-         }
-         // rear gears
-         if (DestroyerTurret.this.bigGearRegion.found()) {
-            Draw.rect(DestroyerTurret.this.bigGearRegion, ox + c * REAR_LY + s * REAR_LX, oy + s * REAR_LY - c * REAR_LX, r - this.rearRot);
-            Draw.rect(DestroyerTurret.this.bigGearRegion, ox + c * REAR_RY + s * REAR_RX, oy + s * REAR_RY - c * REAR_RX, r + this.rearRot);
+         for (int i = 0; i < 2; i++) {
+            float k = (float)Math.pow((double)Mathf.clamp(1.0F - (Time.time - this.shotTime[i]) / KICK_TIME), 1.6D) * KICK;
+            Draw.rect(DestroyerTurret.this.barrelRegions[i], this.x + this.recoilOffset.x - c * k, this.y + this.recoilOffset.y - s * k, this.rotation - 90.0F);
          }
          Draw.z(z);
 
@@ -179,11 +152,7 @@ public class DestroyerTurret extends ItemTurret {
          TurretPatch.shadowOff();
          super.draw();
          TurretPatch.shadowOn();
+         this.recoilOffset.sub(px, py);
       }
-   }
-
-   /** signed angle from b to a, -180..180 */
-   static float signed(float a, float b) {
-      return ((a - b) % 360.0F + 540.0F) % 360.0F - 180.0F;
    }
 }

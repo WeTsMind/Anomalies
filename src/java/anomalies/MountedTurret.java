@@ -44,6 +44,8 @@ public class MountedTurret {
    public int totalAmmo;
 
    public float reloadCounter, wing, heat, fireTime, hitTime;
+   /** how far the rate of fire has worked up: 0 just started, 1 full */
+   public float spin;
    public final float[] recoil = new float[3];
    public int barrel;
 
@@ -197,13 +199,15 @@ public class MountedTurret {
 
       if (shooting) {
          this.fireTime += Time.delta;
-         this.reloadCounter += d;
+         this.spin = Mathf.approach(this.spin, 1.0F, d / this.type.spinUp);
+         this.reloadCounter += d * Mathf.lerp(this.type.startRate, 1.0F, this.spin);
          if (this.reloadCounter >= this.type.reload) {
             this.reloadCounter %= this.type.reload;
             this.shoot();
          }
       } else {
-         // a pause lets the barrels cool down
+         // a pause lets the barrels cool down and the rate of fire drop
+         this.spin = Mathf.approach(this.spin, 0.0F, d / this.type.spinDown);
          this.fireTime = Math.max(0.0F, this.fireTime - Time.delta * 3.0F);
          this.reloadCounter = Math.min(this.reloadCounter + d, this.type.reload);
       }
