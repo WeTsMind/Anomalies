@@ -39,6 +39,8 @@ public class SpinDrill extends Drill {
       this.size = 2;
       this.drillTime = drillTime;
       this.drawMineItem = false;
+      // no water here: a vanilla Drill without a water consumer counts as always boosted and would mine 2.56 times faster
+      this.liquidBoostIntensity = 1.0F;
       int max = 0;
       for (Item o : ores) max = Math.max(max, o.hardness);
       this.tier = max;

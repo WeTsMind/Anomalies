@@ -28,10 +28,10 @@ import mindustry.world.Tile;
 import mindustry.world.meta.BuildVisibility;
 
 /**
- * Impact quarry ("ударный карьер"), 2x2. Every strike knocks out 15-18 ore. Each of the 4 tiles under it is mined on its own,
+ * Impact quarry ("ударный карьер"), 2x2. Every strike knocks out 7-9 ore. Each of the 4 tiles under it is mined on its own,
  * so a quarry over 2, 3 or 4 different ores gives all of them, the strike's ore split between the tiles (a tile without ore
- * gives nothing). The rates below are items per second over 4 tiles of that ore; the time between strikes is 16.5 / rate
- * (the mean over the ore tiles when they differ), e.g. 22 s on copper.
+ * gives nothing). The rates below are items per second over 4 tiles of that ore; a strike comes every 10 s and
+ * releases what was mined over that time.
  *
  * It only works when fed: copper, graphite or lead, 5 of them used per strike. Graphite gives 10% more ore, lead strikes 5%
  * faster, copper is the plain fuel. The fuel is kept apart from the mined ore (so mined copper is never burnt), 20 of each.

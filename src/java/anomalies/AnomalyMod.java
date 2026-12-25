@@ -70,6 +70,7 @@ public class AnomalyMod extends Mod {
    public static Block jackhammerDrill;
    public static Block autoImpactDrill;
    public static Block laserQuarry;
+   public static Block blastQuarry;
    public static Block stash;
    public static Block cache;
    public static Block geothermalPlant;
@@ -684,6 +685,17 @@ public class AnomalyMod extends Mod {
          this.rates.put(Items.tungsten, 0.72F);
          this.rates.put(AnomalyMod.aquatium, 0.72F);
          this.consumePower(1.0F);
+      }};
+      // blast quarry (explosion_drill.ase, 4x4): every ore of the laser quarry at +2.00/s, a blast every 10 seconds;
+      // 100 power units/second and an anti-tank explosive every 4 seconds
+      blastQuarry = new BlastQuarry("blast-quarry", antiTankExplosive) {{
+         this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{
+            Items.tungsten, 60, AnomalyMod.goldNugget, 30, Items.silicon, 30, AnomalyMod.ruby, 80, Items.graphite, 60}));
+         this.rates.clear();
+         for (arc.struct.ObjectFloatMap.Entry<Item> e : ((ImpactQuarry)AnomalyMod.laserQuarry).rates.entries()) {
+            this.rates.put(e.key, e.value + 2.0F);
+         }
+         this.consumePower(100.0F / 60.0F);
       }};
    }
 
