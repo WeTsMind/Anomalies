@@ -77,54 +77,88 @@ public class TimeAnomaly extends Anomaly {
 
    public void draw() {
       AnomalyShaders.distort(this.x, this.y, 12.0F, this.fade(), AnomalyShaders.TIME, 88.0F);
-      float var1 = this.fade();
-      float var2 = 0.6F + Mathf.absin(Time.time, 16.0F, 0.4F);
+      float f = this.fade();
+      float t = Time.time;
+      float beat = 0.7F + Mathf.absin(t, 16.0F, 0.3F);
+      Draw.blend(Blending.additive);
+      AnomalyDraw.glow(this.x, this.y, 22.0F, green, 0.3F * f * beat);
+      Draw.blend();
 
-      for(int var3 = 0; var3 < 9; ++var3) {
-         int var4 = (var3 + 1) % 9;
-         Draw.color(glass, (var3 % 2 == 0 ? 0.16F : 0.07F) * var1);
-         Fill.tri(this.x, this.y, this.wx(this.cx[var3][5], this.cy[var3][5]), this.wy(this.cx[var3][5], this.cy[var3][5]), this.wx(this.cx[var4][5], this.cy[var4][5]), this.wy(this.cx[var4][5], this.cy[var4][5]));
+      for (int i = 0; i < 9; i++) {
+         int j = (i + 1) % 9;
+         Draw.color(glass, (i % 2 == 0 ? 0.16F : 0.07F) * f);
+         Fill.tri(this.x, this.y, this.wx(this.cx[i][5], this.cy[i][5]), this.wy(this.cx[i][5], this.cy[i][5]), this.wx(this.cx[j][5], this.cy[j][5]), this.wy(this.cx[j][5], this.cy[j][5]));
       }
 
       Draw.blend(Blending.additive);
 
-      for(int var10 = 0; var10 < 3; ++var10) {
-         Lines.stroke(var10 == 0 ? 4.2F : (var10 == 1 ? 2.0F : 0.9F));
-         Draw.color(var10 == 2 ? Color.white : green, var1 * var2 * (var10 == 0 ? 0.18F : (var10 == 1 ? 0.4F : 0.95F)));
+      // a dial around it: the marks and the bright sweep go backwards
+      AnomalyDraw.ring(this.x, this.y, 15.5F, 1.1F, green, 0.4F * f * beat);
+      for (int i = 0; i < 12; i++) {
+         float a = i * 30.0F - t * 0.12F;
+         boolean big = i % 3 == 0;
+         float r = 15.5F;
+         AnomalyDraw.ray(this.x + Mathf.cosDeg(a) * r, this.y + Mathf.sinDeg(a) * r, a, big ? 3.0F : 1.8F, big ? 1.0F : 0.7F, big ? Color.white : green, 0.85F * f);
+      }
+      AnomalyDraw.arc(this.x, this.y, 15.5F, 15.5F, -t * 1.6F, 130.0F, 1.7F, Color.white, 0.75F * f);
 
-         for(int var13 = 0; var13 < 9; ++var13) {
-            float var5 = this.x;
-            float var6 = this.y;
-
-            for(int var7 = 1; var7 <= 5; ++var7) {
-               float var8 = this.wx(this.cx[var13][var7], this.cy[var13][var7]);
-               float var9 = this.wy(this.cx[var13][var7], this.cy[var13][var7]);
-               Lines.line(var5, var6, var8, var9);
-               var5 = var8;
-               var6 = var9;
+      // the cracks: wide and bright at the hole, thin and clear at the tips
+      for (int layer = 0; layer < 2; layer++) {
+         for (int i = 0; i < 9; i++) {
+            AnomalyDraw.begin();
+            AnomalyDraw.point(this.x, this.y, layer == 0 ? 3.0F : 1.1F, f * beat * (layer == 0 ? 0.5F : 1.0F));
+            for (int k = 1; k <= 5; k++) {
+               float left = 1.0F - k / 5.0F;
+               AnomalyDraw.point(this.wx(this.cx[i][k], this.cy[i][k]), this.wy(this.cx[i][k], this.cy[i][k]),
+                  (layer == 0 ? 3.0F : 1.1F) * (0.35F + 0.65F * left), f * beat * (layer == 0 ? 0.5F : 1.0F) * (0.1F + 0.9F * left));
             }
+            AnomalyDraw.end(layer == 0 ? green : Color.white);
          }
       }
 
       Draw.blend();
-      Draw.color(Color.black, var1);
-
-      for(int var11 = 0; var11 < 12; ++var11) {
-         int var14 = (var11 + 1) % 12;
-         Fill.tri(this.x, this.y, this.wx(this.hx[var11], this.hy[var11]), this.wy(this.hx[var11], this.hy[var11]), this.wx(this.hx[var14], this.hy[var14]), this.wy(this.hx[var14], this.hy[var14]));
+      Draw.color(Color.black, f);
+      for (int i = 0; i < 12; i++) {
+         int j = (i + 1) % 12;
+         Fill.tri(this.x, this.y, this.wx(this.hx[i], this.hy[i]), this.wy(this.hx[i], this.hy[i]), this.wx(this.hx[j], this.hy[j]), this.wy(this.hx[j], this.hy[j]));
       }
 
       Draw.blend(Blending.additive);
-      Lines.stroke(1.1F);
-      Draw.color(green, var1 * var2);
+      for (int layer = 0; layer < 2; layer++) {
+         Lines.stroke(layer == 0 ? 2.4F : 0.9F);
+         Draw.color(green, f * beat * (layer == 0 ? 0.3F : 1.0F));
+         for (int i = 0; i < 12; i++) {
+            int j = (i + 1) % 12;
+            Lines.line(this.wx(this.hx[i], this.hy[i]), this.wy(this.hx[i], this.hy[i]), this.wx(this.hx[j], this.hy[j]), this.wy(this.hx[j], this.hy[j]));
+         }
+      }
 
-      for(int var12 = 0; var12 < 12; ++var12) {
-         int var15 = (var12 + 1) % 12;
-         Lines.line(this.wx(this.hx[var12], this.hy[var12]), this.wy(this.hx[var12], this.hy[var12]), this.wx(this.hx[var15], this.hy[var15]), this.wy(this.hx[var15], this.hy[var15]));
+      // the hands, running backwards
+      this.hand(-t * 2.4F, 11.0F, 0.8F, Color.white, f);
+      this.hand(-t * 0.2F, 7.0F, 1.1F, green, f);
+      AnomalyDraw.glow(this.x, this.y, 2.2F, Color.white, f);
+
+      // splinters of glass drawn back into it
+      for (int i = 0; i < 10; i++) {
+         float k = (t * 0.005F + i * 0.1F) % 1.0F;
+         float a = i * 137.5F - k * 150.0F;
+         float r = 21.0F - 13.0F * k;
+         Draw.color(i % 2 == 0 ? glass : Color.white, 0.8F * f * Mathf.clamp(k * 5.0F) * (1.0F - k));
+         Fill.square(this.x + Mathf.cosDeg(a) * r, this.y + Mathf.sinDeg(a) * r, 0.5F + 0.4F * (i % 3), a * 2.0F + t * 3.0F);
       }
 
       Draw.blend();
-      Drawf.light(this.x, this.y, 36.0F, green, 0.4F * var1 * var2);
+      Drawf.light(this.x, this.y, 40.0F, green, 0.4F * f * beat);
       Draw.reset();
+   }
+
+   void hand(float angle, float len, float w, Color c, float alpha) {
+      float dx = Mathf.cosDeg(angle), dy = Mathf.sinDeg(angle);
+      AnomalyDraw.begin();
+      AnomalyDraw.point(this.x - dx * 1.5F, this.y - dy * 1.5F, w * 0.6F, alpha * 0.6F);
+      AnomalyDraw.point(this.x, this.y, w, alpha);
+      AnomalyDraw.point(this.x + dx * len * 0.8F, this.y + dy * len * 0.8F, w * 0.8F, alpha);
+      AnomalyDraw.point(this.x + dx * len, this.y + dy * len, 0.1F, 0.0F);
+      AnomalyDraw.end(c);
    }
 }

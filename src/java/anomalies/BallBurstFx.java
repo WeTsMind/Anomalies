@@ -1,9 +1,6 @@
 package anomalies;
 
 import arc.graphics.Color;
-import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
 import arc.math.Angles;
 import arc.math.Mathf;
 import mindustry.entities.Effect;
@@ -11,28 +8,19 @@ import mindustry.entities.Effect;
 public class BallBurstFx {
    static final Color glow = Color.valueOf("ffd21f");
    static final Color core = Color.valueOf("fff8d0");
-   public static final Effect burst = new Effect(45.0F, (var0) -> {
-      float var1 = var0.fout();
-      float var2 = var0.finpow();
-      Draw.color(core, glow, var0.fin());
-      Fill.circle(var0.x, var0.y, var1 * var1 * 13.0F);
-      Draw.color(glow, core, var1 * 0.6F);
-      Lines.stroke(var1 * 3.2F);
-      Lines.circle(var0.x, var0.y, 4.0F + var2 * 30.0F);
-      Lines.stroke(var1 * 2.0F);
-      Lines.circle(var0.x, var0.y, 2.0F + var2 * 15.0F);
-      Angles.randLenVectors((long)var0.id, 12, 8.0F + var2 * 30.0F, (var1x, var2x) -> {
-         Draw.color(core, glow, var0.fin());
-         Lines.stroke(var0.fout() * 1.7F + 0.2F);
-         Lines.lineAngle(var0.x + var1x, var0.y + var2x, Mathf.angle(var1x, var2x), var0.fout() * 7.0F + 1.0F);
-      });
-      Angles.randLenVectors((long)(var0.id + 1), 9, 5.0F + var2 * 22.0F, (var1x, var2x) -> {
-         Draw.color(glow, core, var0.fout() * 0.5F);
-         Fill.circle(var0.x + var1x, var0.y + var2x, var0.fout() * 2.0F);
-      });
+   public static final Effect burst = new Effect(45.0F, (e) -> {
+      float out = e.fout(), grow = e.finpow();
+      AnomalyDraw.glow(e.x, e.y, 10.0F + grow * 24.0F, glow, out * 0.55F);
+      AnomalyDraw.glow(e.x, e.y, out * 17.0F, core, out);
+      AnomalyDraw.ring(e.x, e.y, 4.0F + grow * 30.0F, 0.5F + out * 3.2F, glow, out);
+      AnomalyDraw.ring(e.x, e.y, 2.0F + grow * 15.0F, 0.4F + out * 2.0F, core, out * 0.8F);
+      Angles.randLenVectors((long)e.id, 16, 8.0F + grow * 32.0F, (x, y) ->
+         AnomalyDraw.streak(e.x + x, e.y + y, Mathf.angle(x, y), out * 11.0F + 1.0F, out * 1.3F + 0.2F, core, out));
+      Angles.randLenVectors((long)(e.id + 1), 9, 5.0F + grow * 22.0F, (x, y) ->
+         AnomalyDraw.glow(e.x + x, e.y + y, out * 3.6F, glow, out));
    });
 
-   public static void play(float var0, float var1) {
-      burst.at(var0, var1, 0.0F, glow);
+   public static void play(float x, float y) {
+      burst.at(x, y, 0.0F, glow);
    }
 }

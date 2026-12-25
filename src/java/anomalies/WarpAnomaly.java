@@ -31,17 +31,16 @@ public class WarpAnomaly extends Anomaly {
    final float HALF;
    final float blockRange;
    static final Map<Unit, Float> lastTp = new WeakHashMap();
-   static final Effect fx = new Effect(40.0F, 200.0F, (var0) -> {
-      Color var1 = Color.valueOf("a35cff");
-      Color var2 = Color.valueOf("5ff0ff");
-      Lines.stroke(var0.fout() * 3.0F + 0.3F);
-      Draw.color(var2, var0.fout());
-      Lines.circle(var0.x, var0.y, var0.finpow() * 22.0F);
-      Angles.randLenVectors((long)var0.id, 14, var0.finpow() * 26.0F, (var2x, var3) -> {
-         Draw.color(var1, var0.fout());
-         Fill.circle(var0.x + var2x, var0.y + var3, var0.fout() * 2.2F + 0.3F);
-      });
-      Draw.reset();
+   static final Effect fx = new Effect(45.0F, 200.0F, (e) -> {
+      float out = e.fout(), grow = e.finpow();
+      AnomalyDraw.glow(e.x, e.y, 10.0F + grow * 20.0F, violet, out * 0.6F);
+      AnomalyDraw.glow(e.x, e.y, 14.0F * out, light, out);
+      AnomalyDraw.ring(e.x, e.y, grow * 22.0F, 0.5F + out * 3.0F, cyan, out);
+      for (int i = 0; i < 4; i++) {
+         AnomalyDraw.arc(e.x, e.y, 4.0F + grow * 22.0F, 2.0F, i * 90.0F + grow * 260.0F, 170.0F, 0.4F + out * 1.8F, i % 2 == 0 ? violet : cyan, out);
+      }
+      Angles.randLenVectors((long)e.id, 16, grow * 28.0F, (x, y) ->
+         AnomalyDraw.streak(e.x + x, e.y + y, Mathf.angle(x, y), 2.0F + out * 6.0F, 0.3F + out * 1.2F, light, out));
    });
    float timer;
    float blockTimer;
@@ -214,91 +213,75 @@ public class WarpAnomaly extends Anomaly {
    public void draw() {
       AnomalyShaders.distort(this.x, this.y, 30.0F * this.s, this.fade(), AnomalyShaders.WARP, 88.0F);
       boolean fx = AnomalyShaders.usable();
-      float var1 = this.fade();
-      float var2 = Time.time;
-      float var3 = 11.5F * this.s;
-      float var4 = 0.85F + 0.15F * (float)Math.sin((double)(var2 * 0.1F)) + Math.max(0.0F, this.flash) * 0.02F;
-      float var5 = (float)Math.PI;
-      float var6 = 88.0F;
-      Draw.z(var6);
+      float f = this.fade();
+      float t = Time.time;
+      float r = 11.5F * this.s;
+      float jump = Mathf.clamp(this.flash / 20.0F); // something has just been moved
+      float beat = 0.85F + 0.15F * Mathf.sin(t * 0.1F) + 0.4F * jump;
+      float z = 88.0F;
+      Draw.z(z);
       if (!fx) {
-      Draw.blend(Blending.additive);
-      Draw.color(violet, 0.12F * var1 * var4);
-      Fill.circle(this.x, this.y, var3 * 2.1F);
-      Draw.color(violet, 0.18F * var1 * var4);
-      Fill.circle(this.x, this.y, var3 * 1.45F);
-      Draw.blend();
-      Draw.z(var6 + 0.1F);
-      Draw.color(abyss, var1);
-      Fill.circle(this.x, this.y, var3);
-      Draw.z(var6 + 0.2F);
-      Draw.color(deep, var1 * 0.8F);
-      Fill.circle(this.x, this.y, var3 * 0.8F);
-      Draw.z(var6 + 0.3F);
-      Draw.color(abyss, var1);
-      Fill.circle(this.x, this.y, var3 * 0.55F);
-      Draw.z(var6 + 0.4F);
-      Draw.blend(Blending.additive);
-
-      for(int var7 = 0; var7 < 3; ++var7) {
-         float var8 = this.x;
-         float var9 = this.y;
-
-         for(int var10 = 1; var10 <= 14; ++var10) {
-            float var11 = var3 * 0.92F * (float)var10 / 14.0F;
-            float var12 = (float)var7 * 2.0F * var5 / 3.0F - var2 * 0.03F + var11 * 0.28F;
-            float var13 = this.x + (float)Math.cos((double)var12) * var11;
-            float var14 = this.y + (float)Math.sin((double)var12) * var11;
-            Lines.stroke(1.4F * (1.0F - (float)var10 / 16.0F));
-            Draw.color(violet, 0.5F * var1 * ((float)var10 / 14.0F));
-            Lines.line(var8, var9, var13, var14);
-            var8 = var13;
-            var9 = var14;
-         }
-      }
-
-      Draw.z(var6 + 0.5F);
-      float[] var17 = new float[]{4.5F, 2.4F, 1.1F};
-      float[] var18 = new float[]{0.22F, 0.6F, 1.0F};
-
-      for(int var19 = 0; var19 < 3; ++var19) {
-         Lines.stroke(var17[var19]);
-         Draw.color(var19 == 2 ? light : (var19 == 1 ? cyan : violet), var18[var19] * var1 * var4);
-         Lines.circle(this.x, this.y, var3);
-      }
-
-      } else {
-         // shader look: the bubble itself is drawn by the shader, only a thin cool rim and the drifting motes stay
-         Draw.z(var6 + 0.5F);
          Draw.blend(Blending.additive);
-         Lines.stroke(1.2F);
-         Draw.color(cyan, 0.35F * var1 * var4);
-         Lines.circle(this.x, this.y, var3);
+         AnomalyDraw.glow(this.x, this.y, r * 2.6F, violet, 0.55F * f * beat);
+         Draw.blend();
+         Draw.z(z + 0.1F);
+         Draw.color(abyss, f);
+         Fill.circle(this.x, this.y, r);
+         Draw.z(z + 0.2F);
+         AnomalyDraw.glow(this.x, this.y, r, deep, f);
+         Draw.z(z + 0.4F);
+         Draw.blend(Blending.additive);
+         for (int i = 0; i < 5; i++) {
+            AnomalyDraw.arc(this.x, this.y, r * 0.95F, r * 0.1F, i * 72.0F - t * 1.7F, 210.0F, 1.7F * this.s, i % 2 == 0 ? violet : cyan, 0.55F * f);
+         }
+         // stars of the other side
+         for (int i = 0; i < 12; i++) {
+            float a = hash(i * 13) * 360.0F, d = r * 0.85F * (float)Math.sqrt(hash(i * 7 + 3));
+            AnomalyDraw.glow(this.x + Mathf.cosDeg(a) * d, this.y + Mathf.sinDeg(a) * d, 0.9F, Color.white, f * (0.3F + 0.7F * Mathf.absin(t + i * 31.0F, 9.0F, 1.0F)));
+         }
       }
 
-      Draw.z(var6 + 0.6F);
+      // the rim: a violet haze, a thin cyan line and two bright runners; the bubble itself is drawn by the shader when it is on
+      Draw.z(z + 0.5F);
+      Draw.blend(Blending.additive);
+      AnomalyDraw.ring(this.x, this.y, r, 4.0F * this.s, violet, 0.55F * f * beat);
+      AnomalyDraw.ring(this.x, this.y, r, 1.2F, cyan, 0.8F * f * beat);
+      for (int i = 0; i < 2; i++) {
+         AnomalyDraw.arc(this.x, this.y, r, r, i * 180.0F + t * 2.0F, 120.0F, 1.7F, light, 0.95F * f);
+      }
+      if (jump > 0.0F) {
+         AnomalyDraw.glow(this.x, this.y, r * 2.0F, light, 0.6F * jump * f);
+         AnomalyDraw.ring(this.x, this.y, r * (1.0F + 1.4F * (1.0F - jump)), 2.0F, cyan, jump * f);
+      }
 
-      for(int var20 = 0; var20 < 26; ++var20) {
-         float var21 = var3 * (1.15F + hash(var20 * 3) * 0.8F);
-         float var22 = (0.012F + hash(var20 * 5) * 0.03F) * (var20 % 2 == 0 ? 1.0F : -1.0F);
-         float var23 = hash(var20) * 2.0F * var5 + var2 * var22;
-         float var24 = this.x + (float)Math.cos((double)var23) * var21;
-         float var25 = this.y + (float)Math.sin((double)var23) * var21;
-         Draw.color(var20 % 3 == 0 ? cyan : (var20 % 3 == 1 ? violet : light), (0.5F + 0.5F * hash(var20 + 40)) * var1);
-         int var15 = var20 % 3;
-         if (var15 == 0) {
-            Fill.circle(var24, var25, 0.7F + hash(var20 + 9) * 1.1F);
-         } else if (var15 == 1) {
-            Fill.square(var24, var25, 0.9F + hash(var20 + 9), var23 * 57.2958F + var2 * 4.0F);
+      // loops of light around the bubble, turned different ways
+      for (int i = 0; i < 6; i++) {
+         float dir = i % 2 == 0 ? 1.0F : -1.0F;
+         float d = r * (1.3F + 0.1F * i);
+         AnomalyDraw.orbit(this.x, this.y, d, d, 0.55F + 0.08F * i, i * 60.0F + t * 0.2F * dir, i * 97.0F + t * dir * (1.5F + 0.2F * i), 150.0F, 1.0F * this.s, i % 3 == 0 ? cyan : (i % 3 == 1 ? violet : light), 0.65F * f);
+      }
+
+      Draw.z(z + 0.6F);
+      for (int i = 0; i < 26; i++) {
+         float d = r * (1.15F + hash(i * 3) * 0.8F);
+         float speed = (0.012F + hash(i * 5) * 0.03F) * (i % 2 == 0 ? 1.0F : -1.0F);
+         float a = hash(i) * 360.0F + t * speed * 57.2958F;
+         float px = this.x + Mathf.cosDeg(a) * d, py = this.y + Mathf.sinDeg(a) * d;
+         float al = (0.5F + 0.5F * hash(i + 40)) * f;
+         Color c = i % 3 == 0 ? cyan : (i % 3 == 1 ? violet : light);
+         if (i % 3 == 0) {
+            AnomalyDraw.glow(px, py, 1.6F + hash(i + 9) * 1.8F, c, al);
+         } else if (i % 3 == 1) {
+            AnomalyDraw.glow(px, py, 3.2F, c, al * 0.5F);
+            Draw.color(c, al);
+            Fill.square(px, py, 0.7F + hash(i + 9) * 0.8F, a + t * 4.0F);
          } else {
-            Lines.stroke(1.0F);
-            float var16 = var23 + (var22 > 0.0F ? 1.0F : -1.0F) * 1.5708F;
-            Lines.line(var24, var25, var24 - (float)Math.cos((double)var16) * 3.5F, var25 - (float)Math.sin((double)var16) * 3.5F);
+            AnomalyDraw.streak(px, py, a + (speed > 0.0F ? 90.0F : -90.0F), 6.5F, 0.8F, c, al);
          }
       }
 
       Draw.blend();
-      Drawf.light(this.x, this.y, 36.0F * this.s, violet, 0.5F * var1 * var4);
+      Drawf.light(this.x, this.y, 36.0F * this.s, violet, 0.5F * f * beat);
       Draw.reset();
    }
 }

@@ -6,6 +6,7 @@ import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.TextureAtlas;
 import arc.math.Angles;
+import arc.math.Mathf;
 import mindustry.content.Liquids;
 import mindustry.entities.Effect;
 import mindustry.world.draw.DrawDefault;
@@ -121,6 +122,7 @@ public class AnomalyMod extends Mod {
    public static Block explosiveMixer;
    public static Block smallPayloadConveyor;
    public static Block berylliumCrucible;
+   public static Block efernumCrucible;
    public static Block minigunTurret;
    public static Block armageddon;
 
@@ -138,6 +140,18 @@ public class AnomalyMod extends Mod {
       Angles.randLenVectors(e.id, 3, 1.0F + e.finpow() * 6.0F, (x, y) -> Fill.circle(e.x + x + e.fin() * 2.0F, e.y + y + e.fin() * 14.0F, 1.0F + e.fin() * 3.2F));
       Draw.reset();
    });
+
+   /** Grey smoke out of one hole of the efernum crucible: starts as wide as the hole, rises and spreads. */
+   static final Effect holeSmoke = new Effect(100.0F, e -> {
+      Draw.color(Color.valueOf("4a4a4d"), Color.valueOf("8a8a8c"), e.fin());
+      Draw.alpha(0.5F * e.fout() * Mathf.clamp(e.fin() * 8.0F));
+      Angles.randLenVectors(e.id, 2, 0.5F + e.finpow() * 3.5F, (x, y) -> Fill.circle(e.x + x + e.fin() * 2.0F, e.y + y + e.fin() * 12.0F, 0.9F + e.fin() * 2.4F));
+      Draw.reset();
+   });
+
+   /** the holes of the efernum crucible: x, y from the centre of the block, world units */
+   static final float[] EFERNUM_HOLES = {0.0F, 0.0F, 0.0F, 11.9F, 0.0F, -11.9F, -11.9F, 0.0F, 11.9F, 0.0F,
+      -8.7F, 8.8F, 8.8F, 8.8F, -8.7F, -8.7F, 8.8F, -8.7F};
 
    public void loadContent() {
       tzinch = new TzinchBlock("tzinch-block");
@@ -584,11 +598,49 @@ public class AnomalyMod extends Mod {
             this.craftEffect = mindustry.content.Fx.smeltsmoke;
             this.ambientSound = mindustry.gen.Sounds.loopSmelter;
             this.ambientSoundVolume = 0.07F;
-            mindustry.world.draw.DrawWarmupRegion heat = new mindustry.world.draw.DrawWarmupRegion();
-            heat.color = Color.white;
-            heat.sinMag = 0.2F;
+            // the game's heat red, added on top of the background (layer -1: stays in the draw order, under the base)
+            mindustry.world.draw.DrawGlowRegion heat = new mindustry.world.draw.DrawGlowRegion("-top");
+            heat.color = new Color(1.0F, 0.22F, 0.22F, 0.8F);
+            heat.layer = -1.0F;
             // bottom to top as in the .ase: background, heat, base
             this.drawer = new DrawMulti(new DrawRegion("-background"), heat, new DrawDefault());
+         }
+      };
+      // efernum crucible (fernumtigel.ase), 4x4: 5 glumite + 3 silicon + 2 gold nuggets + 50 water/s -> 1 efernum alloy,
+      // 190 power/s; the heat layer (-top) glows around the holes while it works
+      efernumCrucible = new GenericCrafter("efernum-crucible") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{
+               AnomalyMod.goldNugget, 100, Items.tungsten, 120, AnomalyMod.glumite, 200, Items.silicon, 100, Items.graphite, 85}));
+            this.size = 4;
+            this.health = 640;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 15;
+            this.liquidCapacity = 100.0F;
+            this.consumeItems(ItemStack.with(new Object[]{AnomalyMod.glumite, 5, Items.silicon, 3, AnomalyMod.goldNugget, 2}));
+            this.consumeLiquid(mindustry.content.Liquids.water, 50.0F / 60.0F);
+            this.consumePower(190.0F / 60.0F);
+            this.outputItem = new ItemStack(AnomalyMod.efernumAlloy, 1);
+            this.craftEffect = mindustry.content.Fx.smeltsmoke;
+            this.ambientSound = mindustry.gen.Sounds.loopSmelter;
+            this.ambientSoundVolume = 0.07F;
+            // the heat layer is white with soft edges, like the game's own heat sprites: tinted the game's heat red and added on top
+            mindustry.world.draw.DrawGlowRegion heat = new mindustry.world.draw.DrawGlowRegion("-top");
+            heat.color = new Color(1.0F, 0.22F, 0.22F, 0.8F);
+            this.drawer = new DrawMulti(new DrawDefault(), heat);
+            // smoke out of every hole while it works
+            this.buildType = () -> new GenericCrafterBuild() {
+               @Override
+               public void updateTile() {
+                  super.updateTile();
+                  if (this.efficiency <= 0.0F || !this.shouldConsume() || this.warmup < 0.3F) return;
+                  for (int i = 0; i < EFERNUM_HOLES.length; i += 2) {
+                     if (Mathf.chanceDelta(0.025F * this.warmup)) {
+                        holeSmoke.at(this.x + EFERNUM_HOLES[i], this.y + EFERNUM_HOLES[i + 1]);
+                     }
+                  }
+               }
+            };
          }
       };
       // anti-tank explosive mixer (blastcreator.ase): 2 lead + 3 sand + 2 carbonaceous chondrite + 20 water/s -> 1 anti-tank

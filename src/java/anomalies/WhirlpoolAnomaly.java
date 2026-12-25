@@ -2,8 +2,6 @@ package anomalies;
 
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
 import arc.math.Angles;
 import arc.math.Mathf;
 import arc.struct.Seq;
@@ -107,43 +105,40 @@ public class WhirlpoolAnomaly extends Anomaly {
       AnomalyShaders.distort(this.x, this.y, 10.0F, this.fade(), AnomalyShaders.WHIRLPOOL, 88.0F);
       float f = this.fade();
       if (AnomalyShaders.usable()) {
-         f *= 0.7F; // semi-transparent: the twisted liquid underneath must stay visible
+         f *= 0.8F; // semi-transparent: the twisted liquid underneath must stay visible
       }
       float t = Time.time;
 
       // only white waves, no pool: small curved crests with a wavy edge, running clockwise around the centre (2x2 tiles)
-      for(int ring = 0; ring < RING_R.length; ++ring) {
-         for(int j = 0; j < RING_N[ring]; ++j) {
+      for (int ring = 0; ring < RING_R.length; ++ring) {
+         for (int j = 0; j < RING_N[ring]; ++j) {
             float head = ring * 41.0F + j * (360.0F / RING_N[ring]) - t * RING_SPEED[ring];
             float breathe = 0.3F * Mathf.sin(t * 0.05F + ring * 1.9F + j * 2.3F);
-            float px = 0.0F, py = 0.0F;
 
-            for(int i = 0; i <= SEGS; ++i) {
-               float k = (float)i / SEGS; // 0 = head, 1 = tail
-               float a = head + k * RING_LEN[ring]; // the tail trails behind the head
-               // the crest itself ripples (a small wave along the wave), and its tail drifts outwards like a piece of a spiral
-               float rr = RING_R[ring] + breathe + k * 0.8F + 0.35F * Mathf.sin(k * 9.0F - t * 0.18F + j * 1.7F);
-               float qx = this.x + Mathf.cosDeg(a) * rr;
-               float qy = this.y + Mathf.sinDeg(a) * rr;
-               if (i > 0) {
-                  float al = (1.0F - k) * (1.0F - k * 0.3F);
-                  // soft wide underlay, then a bright white core
-                  Lines.stroke(1.5F + 1.2F * (1.0F - k));
-                  Draw.color(foam, (0.06F + 0.16F * al) * f);
-                  Lines.line(px, py, qx, qy);
-                  Lines.stroke(0.7F + 0.9F * (1.0F - k));
-                  Draw.color(Color.white, (0.15F + 0.85F * al) * f);
-                  Lines.line(px, py, qx, qy);
+            // a soft wide wave, then its bright crest
+            for (int layer = 0; layer < 2; layer++) {
+               AnomalyDraw.begin();
+               for (int i = 0; i <= 14; ++i) {
+                  float k = i / 14.0F; // 0 = head, 1 = tail
+                  float a = head + k * RING_LEN[ring] * 1.15F; // the tail trails behind the head
+                  // the crest itself ripples, and its tail drifts outwards like a piece of a spiral
+                  float r = RING_R[ring] + breathe + k * 0.9F + 0.35F * Mathf.sin(k * 9.0F - t * 0.18F + j * 1.7F);
+                  AnomalyDraw.point(this.x + Mathf.cosDeg(a) * r, this.y + Mathf.sinDeg(a) * r,
+                     layer == 0 ? 1.9F - 0.9F * k : 1.0F - 0.6F * k, (layer == 0 ? 0.4F : 1.0F) * (1.0F - k) * f);
                }
-
-               px = qx;
-               py = qy;
+               AnomalyDraw.end(layer == 0 ? foam : Color.white);
             }
 
-            // a tiny foam bead at the head of every crest
-            Draw.color(Color.white, 0.9F * f);
-            Fill.circle(this.x + Mathf.cosDeg(head) * (RING_R[ring] + breathe), this.y + Mathf.sinDeg(head) * (RING_R[ring] + breathe), 0.7F);
+            AnomalyDraw.glow(this.x + Mathf.cosDeg(head) * (RING_R[ring] + breathe), this.y + Mathf.sinDeg(head) * (RING_R[ring] + breathe), 1.5F, Color.white, f);
          }
+      }
+
+      // drops of foam thrown off the outer waves
+      for (int i = 0; i < 9; i++) {
+         float k = (t * 0.014F + i * 0.111F) % 1.0F;
+         float a = i * 137.5F - t * 2.6F * 0.6F - k * 40.0F;
+         float r = 5.8F + 3.6F * k;
+         AnomalyDraw.glow(this.x + Mathf.cosDeg(a) * r, this.y + Mathf.sinDeg(a) * r, 0.9F - 0.3F * k, Color.white, Mathf.clamp(k * 5.0F) * (1.0F - k) * f);
       }
 
       Drawf.light(this.x, this.y, 22.0F, cyan, 0.12F * f);

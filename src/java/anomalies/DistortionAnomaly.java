@@ -3,8 +3,6 @@ package anomalies;
 import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
 import arc.math.Mathf;
 import arc.struct.Seq;
 import arc.util.Time;
@@ -92,57 +90,31 @@ public class DistortionAnomaly extends Anomaly {
          return;
       }
 
-      Draw.color(violet, (fx ? 0.03F : 0.14F) * var1);
-      Fill.circle(this.x, this.y, 16.0F);
       Draw.blend(Blending.additive);
+      AnomalyDraw.glow(this.x, this.y, 24.0F, violet, 0.5F * var1);
 
-      for(int var3 = 0; var3 < 4; ++var3) {
-         float var4 = (var2 / 90.0F + (float)var3 / 4.0F) % 1.0F;
-         Draw.color(violet, var1 * (1.0F - var4) * 0.55F);
-         Lines.stroke(1.4F);
-         Lines.circle(this.x, this.y, 16.0F * (1.0F - var4) + 1.0F);
+      // waves drawn into the middle
+      for (int i = 0; i < 4; i++) {
+         float k = (var2 / 90.0F + i / 4.0F) % 1.0F;
+         AnomalyDraw.ring(this.x, this.y, 16.0F * (1.0F - k) + 1.0F, 1.6F, violet, 0.7F * var1 * k);
       }
 
-      for(int var12 = 0; var12 < 3; ++var12) {
-         float var14 = (float)var12 * 120.0F + var2 * 1.6F;
-         float var5 = this.x;
-         float var6 = this.y;
+      for (int i = 0; i < 4; i++) {
+         AnomalyDraw.arc(this.x, this.y, 1.0F, 16.0F, i * 90.0F + var2 * 1.6F, 190.0F, 2.2F, i % 2 == 0 ? pale : violet, 0.75F * var1);
+      }
 
-         for(int var7 = 1; var7 <= 12; ++var7) {
-            float var8 = (float)var7 / 12.0F;
-            float var9 = var14 + var8 * 160.0F;
-            float var10 = this.x + Mathf.cosDeg(var9) * var8 * 16.0F;
-            float var11 = this.y + Mathf.sinDeg(var9) * var8 * 16.0F;
-            Draw.color(pale, var1 * (1.0F - var8 * 0.6F) * 0.6F);
-            Lines.stroke(1.8F * (1.0F - var8 * 0.5F));
-            Lines.line(var5, var6, var10, var11);
-            var5 = var10;
-            var6 = var11;
+      // the wavering edge
+      for (int layer = 0; layer < 2; layer++) {
+         AnomalyDraw.begin();
+         for (int i = 0; i <= 38; i++) {
+            float a = i / 38.0F * 360.0F;
+            float r = 16.0F + Mathf.sinDeg(a * 6.0F + var2 * 2.0F) * 1.3F + Mathf.sinDeg(a * 3.0F - var2 * 1.3F) * 1.1F;
+            AnomalyDraw.point(this.x + Mathf.cosDeg(a) * r, this.y + Mathf.sinDeg(a) * r, layer == 0 ? 3.6F : 1.1F, var1 * (layer == 0 ? 0.45F : 0.95F));
          }
+         AnomalyDraw.end(layer == 0 ? violet : pale);
       }
 
-      byte var13 = 48;
-      float var15 = 0.0F;
-      float var16 = 0.0F;
-
-      for(int var17 = 0; var17 < 2; ++var17) {
-         Lines.stroke(var17 == 0 ? 4.0F : 1.3F);
-         Draw.color(var17 == 0 ? violet : pale, var1 * (var17 == 0 ? 0.25F : 0.9F));
-
-         for(int var18 = 0; var18 <= var13; ++var18) {
-            float var19 = (float)var18 / (float)var13 * 360.0F;
-            float var20 = 16.0F + Mathf.sinDeg(var19 * 6.0F + var2 * 2.0F) * 1.3F + Mathf.sinDeg(var19 * 3.0F - var2 * 1.3F) * 1.1F;
-            float var21 = this.x + Mathf.cosDeg(var19) * var20;
-            float var22 = this.y + Mathf.sinDeg(var19) * var20;
-            if (var18 > 0) {
-               Lines.line(var15, var16, var21, var22);
-            }
-
-            var15 = var21;
-            var16 = var22;
-         }
-      }
-
+      AnomalyDraw.glow(this.x, this.y, 4.0F, pale, 0.8F * var1);
       Draw.blend();
       Drawf.light(this.x, this.y, 48.0F, violet, 0.45F * var1);
       Draw.reset();

@@ -42,7 +42,7 @@ public class FlingerTurret extends ItemTurret {
       this.range = 152.0F; // 19 blocks
       this.rotateSpeed = 8.0F;
       this.recoil = 0.0F; // the head stays in place, only the barrel kicks back
-      this.shootY = 6.75F; // the tip of the barrel
+      this.shootY = 7.0F; // the tip of the barrel
       this.inaccuracy = 1.0F;
       this.targetAir = true;
       this.targetGround = true;

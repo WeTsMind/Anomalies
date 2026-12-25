@@ -3,7 +3,6 @@ package anomalies;
 import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
 import arc.math.Mathf;
 import arc.util.Time;
@@ -173,66 +172,104 @@ public class BallLightningAnomaly extends Anomaly {
       }
    }
 
-   void layered(float var1, float var2, float var3, float var4, int var5, float var6, float var7) {
-      for(int var8 = 0; var8 < 4; ++var8) {
-         Draw.color(var8 == 3 ? core : (var8 == 2 ? body : glow), AL[var8] * var7);
-         this.bolt(var1, var2, var3, var4, var5, var6, SW[var8]);
-      }
+   /** a bolt of lightning: a soft wide glow, a yellow body and a white-hot thread, with thin side branches */
+   void layered(float x1, float y1, float x2, float y2, int seed, float spread, float alpha) {
+      float dx = x2 - x1, dy = y2 - y1, len = (float)Math.sqrt((double)(dx * dx + dy * dy));
+      if (len < 0.01F || alpha <= 0.0F) return;
+      float nx = -dy / len, ny = dx / len;
+      int n = Mathf.clamp((int)(len / 3.5F), 5, 36);
+      for (int layer = 0; layer < 3; layer++) {
+         float w = layer == 0 ? 3.6F : (layer == 1 ? 1.5F : 0.7F);
+         float al = alpha * (layer == 0 ? 0.35F : (layer == 1 ? 0.75F : 1.0F));
+         Color c = layer == 0 ? glow : (layer == 1 ? body : core);
+         AnomalyDraw.begin();
+         AnomalyDraw.point(x1, y1, w, al);
+         for (int i = 1; i <= n; i++) {
+            float k = (float)i / n, off = i == n ? 0.0F : this.sway(seed, i, spread);
+            AnomalyDraw.point(x1 + dx * k + nx * off, y1 + dy * k + ny * off, w * (1.0F - 0.65F * k), al * (1.0F - 0.35F * k));
+         }
+         AnomalyDraw.end(c);
 
+         for (int i = 2; i < n; i++) {
+            if (hash(seed + i * 31) < 0.78F) continue;
+            float k = (float)i / n, off = this.sway(seed, i, spread);
+            float bx = x1 + dx * k + nx * off, by = y1 + dy * k + ny * off;
+            float a = Mathf.angle(dx, dy) + (hash(seed + i * 5) > 0.5F ? 45.0F : -45.0F) + (hash(seed + i * 3) - 0.5F) * 30.0F;
+            float bl = Math.min(len * 0.35F, 4.0F + hash(seed + i * 11) * 6.0F);
+            float kink = (hash(seed + i * 13) - 0.5F) * 50.0F;
+            float mx = bx + Mathf.cosDeg(a) * bl * 0.5F, my = by + Mathf.sinDeg(a) * bl * 0.5F;
+            AnomalyDraw.begin();
+            AnomalyDraw.point(bx, by, w * 0.6F, al * 0.8F);
+            AnomalyDraw.point(mx, my, w * 0.45F, al * 0.6F);
+            AnomalyDraw.point(mx + Mathf.cosDeg(a + kink) * bl * 0.5F, my + Mathf.sinDeg(a + kink) * bl * 0.5F, w * 0.1F, 0.0F);
+            AnomalyDraw.end(c);
+         }
+      }
+   }
+
+   float sway(int seed, int i, float spread) {
+      return (hash(seed + i * 7) - 0.5F) * 2.0F * spread;
    }
 
    public void draw() {
       AnomalyShaders.distort(this.x, this.y, this.half, this.fade(), AnomalyShaders.BALL, 88.0F);
-      float var1 = this.fade();
-      float var2 = Time.time;
-      float var3 = 0.8F + 0.2F * (float)Math.sin((double)(var2 * 0.3F));
-      float var4 = (float)Math.round(this.x / 8.0F) * 8.0F;
-      float var5 = (float)Math.round(this.y / 8.0F) * 8.0F;
-      float var6 = 1.0F - this.act;
-      int var7 = (int)(var2 / (this.act > 0.5F ? 3.0F : 9.0F));
-      float var8 = 0.7F + 0.3F * var6 + (0.3F - 0.3F * var6) * hash(var7 * 7 + 1);
-      float var9 = 0.45F + 0.55F * this.act;
-      Draw.blend(Blending.additive);
-      Lines.stroke(1.0F);
-      Draw.color(glow, (0.2F + 0.2F * this.act) * var1 * var3);
-      Lines.line(var4 - 4.0F, var5 - 4.0F, var4 + 4.0F, var5 - 4.0F);
-      Lines.line(var4 + 4.0F, var5 - 4.0F, var4 + 4.0F, var5 + 4.0F);
-      Lines.line(var4 + 4.0F, var5 + 4.0F, var4 - 4.0F, var5 + 4.0F);
-      Lines.line(var4 - 4.0F, var5 + 4.0F, var4 - 4.0F, var5 - 4.0F);
-      float var10 = 0.9F + 0.1F * (float)Math.sin((double)(var2 * 0.08F));
-      Draw.color(glow, (0.15F + 0.15F * this.act) * var1 * var3);
-      Fill.circle(var4, var5, 6.5F * var10 * this.s);
-      Draw.color(body, (0.4F + 0.3F * this.act) * var1);
-      Fill.circle(var4, var5, 4.0F * var10 * this.s);
-      Draw.color(core, (0.75F + 0.25F * this.act) * var1);
-      Fill.circle(var4, var5, 2.2F * var10 * this.s);
+      // it strikes what stands on its tile, so the picture sits in the middle of that tile
+      this.drawBall((float)Math.round(this.x / 8.0F) * 8.0F, (float)Math.round(this.y / 8.0F) * 8.0F, this.fade());
+   }
 
-      for(int var11 = 0; var11 < 6; ++var11) {
-         int var12 = var7 * 31 + var11 * 211;
-         if (!(hash(var12) < 0.25F)) {
-            float var13 = var11 < 2 ? 1.0F : this.act;
-            if (!(var13 < 0.05F)) {
-               float var14 = hash(var12 + 1) * ((float)Math.PI * 2F);
-               float var15 = (9.0F + hash(var12 + 2) * 11.0F) * (0.6F + 0.4F * this.act) * this.s;
-               this.layered(var4, var5, var4 + (float)Math.cos((double)var14) * var15, var5 + (float)Math.sin((double)var14) * var15, var12 + 5, 3.5F, var1 * var8 * var9 * var13);
-            }
-         }
+   /** the ball: a halo, plasma loops running round a white-hot core, sparks and lightning; also used by the turrets' balls */
+   void drawBall(float x, float y, float f) {
+      float t = Time.time, s = this.s, act = this.act, calm = 1.0F - act;
+      float beat = 0.93F + 0.07F * Mathf.sin(t * 0.08F);
+      float flicker = 0.85F + 0.15F * Mathf.sin(t * 0.3F);
+      int frame = (int)(t / (act > 0.5F ? 3.0F : 9.0F));
+      float flash = 0.7F + 0.3F * calm + (0.3F - 0.3F * calm) * hash(frame * 7 + 1);
+      float power = 0.45F + 0.55F * act;
+      Draw.blend(Blending.additive);
+      AnomalyDraw.glow(x, y, (21.0F + 7.0F * act) * s * beat, glow, (0.3F + 0.25F * act) * f * flicker);
+      AnomalyDraw.glow(x, y, 11.0F * s * beat, body, (0.45F + 0.3F * act) * f);
+
+      // plasma loops, each on its own tilted circle
+      for (int i = 0; i < 6; i++) {
+         float dir = i % 2 == 0 ? 1.0F : -1.0F;
+         float r = (6.0F + i * 0.6F) * s * beat;
+         AnomalyDraw.orbit(x, y, r, r, 0.35F + 0.1F * (i % 3), i * 60.0F + t * 0.35F * dir, i * 137.0F + t * dir * (4.0F + i * 0.5F), 210.0F,
+            (i % 3 == 0 ? 1.5F : 1.0F) * s, i % 3 == 0 ? glow : (i % 3 == 1 ? body : core), (0.6F + 0.3F * act) * f);
       }
 
-      for(int var16 = 0; var16 < 9; ++var16) {
-         if (!(this.st[var16] <= 0.0F)) {
-            float var17 = this.st[var16] / 14.0F;
-            int var18 = this.sd[var16] + var7 * 13;
-            this.layered(var4, var5, this.sx[var16], this.sy[var16], var18, 6.0F * this.s, var1 * var8 * Math.min(1.0F, var17 * 1.5F));
-            Draw.color(glow, 0.5F * var17 * var1);
-            Fill.circle(this.sx[var16], this.sy[var16], 6.0F * var17);
-            Draw.color(core, var17 * var1);
-            Fill.circle(this.sx[var16], this.sy[var16], 2.5F * var17);
-         }
+      AnomalyDraw.glow(x, y, 6.0F * s * beat, core, 0.95F * f);
+      AnomalyDraw.glow(x, y, 3.4F * s * beat, Color.white, f);
+
+      // sparks thrown off the ball
+      for (int i = 0; i < 9; i++) {
+         float k = (t * (0.009F + hash(i * 5 + 2) * 0.012F) + hash(i * 3)) % 1.0F;
+         int turn = (int)(t * (0.009F + hash(i * 5 + 2) * 0.012F) + hash(i * 3));
+         float a = hash(i * 17 + turn * 29) * 360.0F + k * 50.0F;
+         float r = (5.0F + 14.0F * k) * s;
+         AnomalyDraw.streak(x + Mathf.cosDeg(a) * r, y + Mathf.sinDeg(a) * r, a, 3.5F * s * (1.0F - k * 0.5F), 0.8F * s, i % 2 == 0 ? core : glow, Mathf.clamp(k * 6.0F) * (1.0F - k) * f);
+      }
+
+      for (int i = 0; i < 6; i++) {
+         int seed = frame * 31 + i * 211;
+         if (hash(seed) < 0.25F) continue;
+         float on = i < 2 ? 1.0F : act;
+         if (on < 0.05F) continue;
+         float a = hash(seed + 1) * ((float)Math.PI * 2F);
+         float len = (9.0F + hash(seed + 2) * 11.0F) * (0.6F + 0.4F * act) * s;
+         this.layered(x, y, x + (float)Math.cos((double)a) * len, y + (float)Math.sin((double)a) * len, seed + 5, 3.5F, f * flash * power * on);
+      }
+
+      for (int i = 0; i < 9; i++) {
+         if (this.st[i] <= 0.0F) continue;
+         float k = this.st[i] / 14.0F;
+         this.layered(x, y, this.sx[i], this.sy[i], this.sd[i] + frame * 13, 6.0F * s, f * flash * Math.min(1.0F, k * 1.5F));
+         AnomalyDraw.glow(this.sx[i], this.sy[i], 11.0F * k, glow, 0.8F * k * f);
+         AnomalyDraw.glow(this.sx[i], this.sy[i], 4.5F * k, core, k * f);
+         AnomalyDraw.ring(this.sx[i], this.sy[i], 9.0F * (1.0F - k) + 1.0F, 1.2F, body, 0.6F * k * f);
       }
 
       Draw.blend();
-      Drawf.light(var4, var5, 30.0F * this.s, glow, (0.35F + 0.25F * this.act) * var1);
+      Drawf.light(x, y, 34.0F * s, glow, (0.4F + 0.25F * act) * f);
       Draw.reset();
    }
 }

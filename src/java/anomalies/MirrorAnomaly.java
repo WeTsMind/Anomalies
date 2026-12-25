@@ -309,6 +309,19 @@ public class MirrorAnomaly extends Anomaly {
       }
 
       Draw.blend(Blending.additive);
+      AnomalyDraw.glow(this.x, this.y, this.hh * 1.3F, glow, 0.22F * var1 * var2);
+
+      // a gleam running over the glass
+      float gleam = -this.hh * 1.6F + (Time.time / 150.0F % 1.0F) * this.hh * 3.2F;
+      for(int i = 0; i < 14; ++i) {
+         float y0 = -this.hh + (float)i / 14.0F * this.hh * 2.0F;
+         float y1 = -this.hh + (float)(i + 1) / 14.0F * this.hh * 2.0F;
+         float d0 = (y0 - gleam) / (this.hh * 0.28F), d1 = (y1 - gleam) / (this.hh * 0.28F);
+         float c0 = AnomalyDraw.pack(Color.white, 0.55F * var1 * (float)Math.exp((double)(-d0 * d0)));
+         float c1 = AnomalyDraw.pack(Color.white, 0.55F * var1 * (float)Math.exp((double)(-d1 * d1)));
+         Fill.quad(this.wx(-this.lw[i], y0), this.wy(-this.lw[i], y0), c0, this.wx(this.rw[i], y0), this.wy(this.rw[i], y0), c0,
+            this.wx(this.rw[i + 1], y1), this.wy(this.rw[i + 1], y1), c1, this.wx(-this.lw[i + 1], y1), this.wy(-this.lw[i + 1], y1), c1);
+      }
 
       for(int var17 = 0; var17 < 2; ++var17) {
          Lines.stroke(var17 == 0 ? 3.5F : 1.2F);

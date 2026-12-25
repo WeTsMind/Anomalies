@@ -103,78 +103,92 @@ public class FireBurstAnomaly extends Anomaly {
 
    public void draw() {
       AnomalyShaders.distort(this.x, this.y, 16.0F, this.fade(), AnomalyShaders.FIRE, 39.9F);
-      float var1 = this.fade();
-      float var2 = Time.time;
+      float f = this.fade();
+      float t = Time.time;
       Draw.z(39.9F);
       Draw.blend(Blending.additive);
-      Draw.color(deepRed, 0.16F * var1);
-      Fill.circle(this.x, this.y, 7.5F);
-      Draw.color(orange, 0.12F * var1);
-      Fill.circle(this.x, this.y, 4.5F);
-      float var3 = var1 * (1.0F - this.spin * 0.55F);
+      // glowing ground
+      float breathe = 0.9F + 0.1F * Mathf.sin(t * 0.06F);
+      AnomalyDraw.glow(this.x, this.y, (13.0F + 9.0F * this.spin) * breathe, deepRed, (0.55F + 0.25F * this.spin) * f);
+      AnomalyDraw.glow(this.x, this.y, (7.5F + 4.0F * this.spin) * breathe, orange, 0.5F * f);
 
-      for(int var4 = 0; var4 < 16; ++var4) {
-         float var5 = (var2 * (0.012F + hash(var4 + 3) * 0.012F) + hash(var4)) % 1.0F;
-         float var6 = hash(var4 + 20) * ((float)Math.PI * 2F) + Mathf.sin(var2 * 0.03F + (float)var4) * 0.4F;
-         float var7 = (2.0F + hash(var4 + 40) * 5.5F) * (1.0F - var5 * 0.3F);
-         float var8 = this.x + Mathf.cos(var6) * var7 + Mathf.sin(var2 * 0.07F + (float)var4 * 1.7F) * 0.8F;
-         float var9 = this.y + Mathf.sin(var6) * var7 * 0.8F + var5 * 6.0F;
-         float var10 = (1.5F - var5) * (0.7F + hash(var4 + 60) * 0.7F);
-         if (!(var10 <= 0.05F)) {
-            Color var11 = var5 < 0.3F ? pale : (var5 < 0.65F ? amber : orange);
-            Draw.color(var11, var3 * (1.0F - var5 * var5));
-            Fill.circle(var8, var9, var10);
-         }
+      // small flames licking up from the spot; they grow when it wakes up
+      float idle = f * (1.0F - this.spin * 0.4F);
+      this.flames(5, 4.6F, 11.0F + 3.0F * this.spin, 2.6F, idle, t);
+
+      for (int i = 0; i < 16; i++) {
+         float k = (t * (0.012F + hash(i + 3) * 0.012F) + hash(i)) % 1.0F;
+         float a = hash(i + 20) * ((float)Math.PI * 2F) + Mathf.sin(t * 0.03F + (float)i) * 0.4F;
+         float d = (2.0F + hash(i + 40) * 5.5F) * (1.0F - k * 0.3F);
+         float px = this.x + Mathf.cos(a) * d + Mathf.sin(t * 0.07F + (float)i * 1.7F) * 0.8F;
+         float py = this.y + Mathf.sin(a) * d * 0.8F + k * 9.0F;
+         float size = (1.5F - k) * (0.7F + hash(i + 60) * 0.7F);
+         if (size <= 0.05F) continue;
+         Color c = k < 0.3F ? pale : (k < 0.65F ? amber : orange);
+         float al = idle * (1.0F - k * k);
+         AnomalyDraw.glow(px, py, size * 3.0F, c, al * 0.5F);
+         AnomalyDraw.glow(px, py, size * 1.4F, c, al);
       }
 
       if (this.spin > 0.001F) {
-         float var20 = this.spin * var1;
-         Draw.z(39.9F);
-         Draw.color(deepRed, 0.25F * var20);
-         Fill.circle(this.x, this.y, 9.0F + 3.0F * var20);
-         Draw.color(orange, 0.22F * var20);
-         Fill.circle(this.x, this.y, 5.5F + 1.5F * var20);
+         float on = this.spin * f;
 
-         for(int var21 = 0; var21 < 2; ++var21) {
-            Draw.z(var21 == 0 ? 39.9F : 116.0F);
+         // the whirl: its far half is under the units, the near half over them
+         for (int half = 0; half < 2; half++) {
+            Draw.z(half == 0 ? 39.9F : 116.0F);
 
-            for(int var23 = 0; var23 < 90; ++var23) {
-               float var25 = (hash(var23 * 3 + 1) + var2 * (0.006F + hash(var23 + 7) * 0.006F) * (0.5F + var20)) % 1.0F;
-               float var27 = (2.5F + 19.0F * var25) * (0.8F + hash(var23 + 11) * 0.35F) * (0.35F + 0.65F * var20);
-               float var28 = var23 % 5 == 0 ? -0.6F : 1.0F;
-               float var29 = hash(var23) * ((float)Math.PI * 2F) + this.phase * var28 * (1.6F - var25 * 0.9F) * 1.0F + var25 * 2.2F;
-               float var30 = Mathf.sin(var29);
-               boolean var12 = var30 < 0.0F;
-               if (var21 == 1 == var12) {
-                  float var13 = var25 * 0.0F * var20;
-                  float var14 = this.x + Mathf.cos(var29) * var27;
-                  float var15 = this.y + var30 * var27 * 0.5F + var13;
-                  float var16 = (1.9F - var25 * 0.9F) * (0.75F + hash(var23 + 31) * 0.8F);
-                  float var17 = var20 * (var25 < 0.12F ? var25 / 0.12F : 1.0F) * (1.0F - Mathf.clamp((var25 - 0.7F) / 0.3F));
-                  if (!(var17 <= 0.01F)) {
-                     Color var18 = var25 < 0.25F ? pale : (var25 < 0.55F ? amber : (var25 < 0.8F ? orange : deepRed));
-                     Draw.color(var18, var17 * 0.85F);
-                     Fill.circle(var14, var15, var16);
-                     float var19 = var29 - 0.18F * var28;
-                     Draw.color(var18, var17 * 0.4F);
-                     Fill.circle(this.x + Mathf.cos(var19) * var27, this.y + Mathf.sin(var19) * var27 * 0.5F + var13 - 0.6F, var16 * 0.7F);
-                  }
+            for (int i = 0; i < 90; i++) {
+               float k = (hash(i * 3 + 1) + t * (0.006F + hash(i + 7) * 0.006F) * (0.5F + on)) % 1.0F;
+               float d = (2.5F + 19.0F * k) * (0.8F + hash(i + 11) * 0.35F) * (0.35F + 0.65F * on);
+               float dir = i % 5 == 0 ? -0.6F : 1.0F;
+               float a = hash(i) * ((float)Math.PI * 2F) + this.phase * dir * (1.6F - k * 0.9F) + k * 2.2F;
+               if (half == 1 != Mathf.sin(a) < 0.0F) continue;
+               float size = (1.9F - k * 0.9F) * (0.75F + hash(i + 31) * 0.8F);
+               float al = on * (k < 0.12F ? k / 0.12F : 1.0F) * (1.0F - Mathf.clamp((k - 0.7F) / 0.3F));
+               if (al <= 0.01F) continue;
+               Color c = k < 0.25F ? pale : (k < 0.55F ? amber : (k < 0.8F ? orange : deepRed));
+               AnomalyDraw.begin();
+               for (int n = 0; n <= 4; n++) {
+                  float b = a - n * 0.13F * Math.signum(dir);
+                  AnomalyDraw.point(this.x + Mathf.cos(b) * d, this.y + Mathf.sin(b) * d * 0.5F - n * 0.15F, size * 1.3F * (n == 0 ? 0.4F : 1.0F - n / 5.0F), n == 0 ? 0.0F : al * 0.9F * (1.0F - n / 4.0F));
                }
+               AnomalyDraw.end(c);
+               AnomalyDraw.glow(this.x + Mathf.cos(a) * d, this.y + Mathf.sin(a) * d * 0.5F, size * 1.5F, c, al * 0.7F);
             }
          }
 
          Draw.z(116.0F);
+         this.flames(4, 2.6F, 22.0F * on, 2.8F, on * 0.85F, t * 1.4F + 50.0F);
 
-         for(int var22 = 0; var22 < 7; ++var22) {
-            float var24 = (var2 * 0.02F + (float)var22 / 7.0F) % 1.0F;
-            float var26 = Mathf.sin(var2 * 0.2F + (float)var22 * 2.3F) * (1.2F + var24 * 2.5F);
-            Draw.color(var24 < 0.5F ? pale : amber, var20 * (1.0F - var24) * 0.7F);
-            Fill.circle(this.x + var26, this.y + var24 * 18.0F * var20, (2.4F - var24 * 1.6F) * (0.5F + 0.5F * var20));
+         // sparks flying up
+         for (int i = 0; i < 12; i++) {
+            float k = (t * (0.014F + hash(i + 80) * 0.012F) + hash(i + 90)) % 1.0F;
+            float px = this.x + (hash(i + 70) - 0.5F) * 14.0F + Mathf.sin(t * 0.08F + i * 2.1F) * 2.5F * k;
+            AnomalyDraw.streak(px, this.y + k * 30.0F * on, 90.0F + Mathf.sin(t * 0.08F + i * 2.1F) * 20.0F, 3.5F, 0.6F, k < 0.5F ? pale : amber, on * (1.0F - k));
          }
       }
 
       Draw.blend();
-      Drawf.light(this.x, this.y, 22.0F + this.spin * 28.0F, orange, (0.28F + this.spin * 0.4F) * var1);
+      Drawf.light(this.x, this.y, 24.0F + this.spin * 30.0F, orange, (0.32F + this.spin * 0.4F) * f);
       Draw.reset();
+   }
+
+   /** tongues of flame: each one a wavering ribbon, red outside and pale inside */
+   void flames(int count, float spread, float height, float width, float alpha, float t) {
+      if (alpha < 0.01F || height < 0.5F) return;
+      for (int layer = 0; layer < 3; layer++) {
+         for (int i = 0; i < count; i++) {
+            float bx = count == 1 ? 0.0F : ((float)i / (count - 1) - 0.5F) * 2.0F * spread;
+            float len = height * (0.65F + 0.35F * Mathf.sin(t * 0.11F + i * 2.4F)) * (1.0F - 0.35F * Math.abs(bx) / Math.max(spread, 0.1F)) * (1.0F - 0.25F * layer);
+            float wide = width * (1.0F - 0.3F * layer);
+            AnomalyDraw.begin();
+            for (int n = 0; n <= 10; n++) {
+               float k = n / 10.0F;
+               float sway = Mathf.sin(t * 0.16F - k * 4.0F + i * 1.9F) * 1.8F * k;
+               AnomalyDraw.point(this.x + bx * (1.0F - 0.45F * k) + sway, this.y - 5.0F + 0.13F * bx * bx + len * k, wide * (0.3F + 2.6F * k * (1.0F - k)) * (1.0F - k * k) + 0.1F, alpha * (0.85F - 0.1F * layer) * (1.0F - k) * Mathf.clamp(k * 5.0F));
+            }
+            AnomalyDraw.end(layer == 0 ? deepRed : (layer == 1 ? orange : amber));
+         }
+      }
    }
 }

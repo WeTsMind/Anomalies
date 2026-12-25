@@ -1,9 +1,5 @@
 package anomalies;
 
-import arc.graphics.Blending;
-import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
 import arc.math.Mathf;
 import arc.util.Time;
 import java.util.ArrayList;
@@ -13,7 +9,6 @@ import mindustry.game.Team;
 import mindustry.gen.Building;
 import mindustry.gen.Entityc;
 import mindustry.gen.Unit;
-import mindustry.graphics.Drawf;
 
 public class TurretBall extends BallLightningAnomaly {
    static final float SPEED = 2.2F;
@@ -127,52 +122,7 @@ public class TurretBall extends BallLightningAnomaly {
    }
 
    public void draw() {
-      float var2 = this.fade();
-      float var3 = Time.time;
-      float var4 = 0.8F + 0.2F * (float)Math.sin((double)(var3 * 0.3F));
-      float var5 = this.x;
-      float var6 = this.y;
-      float var7 = 1.0F - this.act;
-      int var8 = (int)(var3 / (this.act > 0.5F ? 3.0F : 9.0F));
-      float var9 = 0.7F + 0.3F * var7 + (0.3F - 0.3F * var7) * hash(var8 * 7 + 1);
-      float var10 = 0.45F + 0.55F * this.act;
-      Draw.blend(Blending.additive);
-      Lines.stroke(1.0F);
-      float var11 = 0.9F + 0.1F * (float)Math.sin((double)(var3 * 0.08F));
-      Draw.color(glow, (0.15F + 0.15F * this.act) * var2 * var4);
-      Fill.circle(var5, var6, 6.5F * var11 * this.s);
-      Draw.color(body, (0.4F + 0.3F * this.act) * var2);
-      Fill.circle(var5, var6, 4.0F * var11 * this.s);
-      Draw.color(core, (0.75F + 0.25F * this.act) * var2);
-      Fill.circle(var5, var6, 2.2F * var11 * this.s);
-
-      for(int var1 = 0; var1 < 6; ++var1) {
-         int var13 = var8 * 31 + var1 * 211;
-         if (!(hash(var13) < 0.25F)) {
-            float var12 = var1 < 2 ? 1.0F : this.act;
-            if (!(var12 < 0.05F)) {
-               float var15 = hash(var13 + 1) * ((float)Math.PI * 2F);
-               float var16 = (9.0F + hash(var13 + 2) * 11.0F) * (0.6F + 0.4F * this.act) * this.s;
-               this.layered(var5, var6, var5 + (float)Math.cos((double)var15) * var16, var6 + (float)Math.sin((double)var15) * var16, var13 + 5, 3.5F, var2 * var9 * var10 * var12);
-            }
-         }
-      }
-
-      for(int var17 = 0; var17 < 9; ++var17) {
-         if (!(this.st[var17] <= 0.0F)) {
-            float var18 = this.st[var17] / 14.0F;
-            int var19 = this.sd[var17] + var8 * 13;
-            this.layered(var5, var6, this.sx[var17], this.sy[var17], var19, 6.0F * this.s, var2 * var9 * Math.min(1.0F, var18 * 1.5F));
-            Draw.color(glow, 0.5F * var18 * var2);
-            Fill.circle(this.sx[var17], this.sy[var17], 6.0F * var18);
-            Draw.color(core, var18 * var2);
-            Fill.circle(this.sx[var17], this.sy[var17], 2.5F * var18);
-         }
-      }
-
-      Draw.blend();
-      Drawf.light(var5, var6, 30.0F * this.s, glow, (0.35F + 0.25F * this.act) * var2);
-      Draw.reset();
+      this.drawBall(this.x, this.y, this.fade());
    }
 
    public void removed() {

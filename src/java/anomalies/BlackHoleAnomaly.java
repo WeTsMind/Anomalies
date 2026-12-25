@@ -56,22 +56,19 @@ public class BlackHoleAnomaly extends Anomaly {
       Color var1 = Color.valueOf("2f7bff");
       Color var2 = Color.valueOf("8fd0ff");
       Color var3 = Color.valueOf("e8f6ff");
-      Draw.color(var2, var0.fout() * 0.5F);
-      Fill.circle(var0.x, var0.y, var0.fout() * 70.0F);
-      Draw.color(var3, var0.fout());
-      Fill.circle(var0.x, var0.y, var0.fout() * 32.0F);
-      Lines.stroke(var0.fout() * 9.0F + 0.5F);
-      Draw.color(var1, var0.fout());
-      Lines.circle(var0.x, var0.y, var0.finpow() * 150.0F);
-      Angles.randLenVectors((long)var0.id, 60, var0.finpow() * 150.0F, (var2x, var3x) -> {
-         Draw.color(var2, var0.fout());
-         Fill.circle(var0.x + var2x, var0.y + var3x, var0.fout() * 6.0F + 0.6F);
-      });
-      Angles.randLenVectors((long)(var0.id + 7), 34, 20.0F + var0.finpow() * 190.0F, (var2x, var3x) -> {
-         Lines.stroke(var0.fout() * 1.8F + 0.2F);
-         Draw.color(var3, var0.fout());
-         Lines.lineAngle(var0.x + var2x, var0.y + var3x, Mathf.angle(var2x, var3x), var0.fout() * 14.0F + 2.0F);
-      });
+      float out = var0.fout(), grow = var0.finpow();
+      AnomalyDraw.glow(var0.x, var0.y, 60.0F + grow * 110.0F, var1, out * 0.6F);
+      AnomalyDraw.glow(var0.x, var0.y, out * 95.0F, var2, out * 0.8F);
+      AnomalyDraw.glow(var0.x, var0.y, out * 50.0F, var3, out);
+      AnomalyDraw.ray(var0.x, var0.y, 0.0F, out * 230.0F, out * 9.0F, var3, out);
+      AnomalyDraw.ray(var0.x, var0.y, 90.0F, out * 130.0F, out * 6.0F, var3, out * 0.8F);
+      AnomalyDraw.ring(var0.x, var0.y, grow * 150.0F, 1.0F + out * 14.0F, var1, out);
+      AnomalyDraw.ring(var0.x, var0.y, grow * 150.0F, 0.6F + out * 4.0F, var3, out);
+      AnomalyDraw.ring(var0.x, var0.y, grow * 95.0F, 0.6F + out * 6.0F, var2, out * 0.6F);
+      Angles.randLenVectors((long)var0.id, 60, grow * 150.0F, (x, y) ->
+         AnomalyDraw.glow(var0.x + x, var0.y + y, out * 11.0F + 0.6F, var2, out));
+      Angles.randLenVectors((long)(var0.id + 7), 40, 20.0F + grow * 190.0F, (x, y) ->
+         AnomalyDraw.streak(var0.x + x, var0.y + y, Mathf.angle(x, y), out * 26.0F + 3.0F, out * 2.4F + 0.3F, var3, out));
       Draw.reset();
    });
 
@@ -348,96 +345,106 @@ public class BlackHoleAnomaly extends Anomaly {
    }
 
    public void draw() {
-      float var1 = this.fade();
-      float var2 = Time.time;
-      float var3 = this.age >= 10800.0F ? Math.min(1.0F, (this.age - 10800.0F) / 180.0F) : 0.0F;
-      float var4 = Math.max(0.0F, Math.min(1.0F, (this.age - 9000.0F) / 1800.0F));
-      float var5 = (float)Math.PI;
+      float f = this.fade();
+      float t = Time.time;
+      // 0..1: how far the star has turned into a hole; how restless the star is before that
+      float hole = this.age >= 10800.0F ? Math.min(1.0F, (this.age - 10800.0F) / 180.0F) : 0.0F;
+      float unrest = Math.max(0.0F, Math.min(1.0F, (this.age - 9000.0F) / 1800.0F));
       boolean fx = AnomalyShaders.usable();
       float grow = this.order == null ? 1.0F : 1.0F + 1.2F * (float)this.eaten / (float)this.order.length;
-      float lensR = Math.max(14.0F + 8.0F * var4, 3.4F * 9.0F * this.s * var3 * grow);
-      // twist the surroundings; the black dot, the thin orange glow and the "eaten block" particles are drawn on top of it
-      AnomalyShaders.distort(this.x, this.y, lensR, var1 * (0.35F + 0.65F * var3), AnomalyShaders.BLACKHOLE, 89.0F);
+      float lensR = Math.max(14.0F + 8.0F * unrest, 3.4F * 9.0F * this.s * hole * grow);
+      // twist the surroundings; the black dot, the glow and the "eaten block" particles are drawn on top of it
+      AnomalyShaders.distort(this.x, this.y, lensR, f * (0.35F + 0.65F * hole), AnomalyShaders.BLACKHOLE, 89.0F);
       Draw.z(89.0F);
       Draw.blend(Blending.additive);
-      if (var3 < 1.0F) {
-         float var6 = 1.0F - var3;
-         float var7 = 1.0F + 0.12F * (1.0F + var4 * 2.0F) * (float)Math.sin((double)(var2 * (0.12F + var4 * 0.3F)));
-         float var8 = (3.0F + 1.5F * var4) * var7 * (0.4F + 0.6F * var6);
-         Draw.color(white, 0.1F * var1 * var6);
-         Fill.circle(this.x, this.y, var8 * 3.6F);
-         Draw.color(white, 0.22F * var1 * var6);
-         Fill.circle(this.x, this.y, var8 * 2.2F);
-         Draw.color(soft, 0.6F * var1 * var6);
-         Fill.circle(this.x, this.y, var8 * 1.4F);
-         Draw.color(white, var1 * var6);
-         Fill.circle(this.x, this.y, var8);
-         if (var4 > 0.3F) {
-            for(int var9 = 0; var9 < 4; ++var9) {
-               int var10 = (int)(var2 / 4.0F) * 17 + var9 * 53;
-               float var11 = hash(var10) * 2.0F * var5;
-               float var12 = var8 * (1.6F + hash(var10 + 1) * 2.4F) * var4;
-               Lines.stroke(1.0F);
-               Draw.color(white, 0.7F * var1 * var6);
-               Lines.line(this.x, this.y, this.x + (float)Math.cos((double)var11) * var12, this.y + (float)Math.sin((double)var11) * var12);
+      if (hole < 1.0F) {
+         // a small white star with a cross of light
+         float left = 1.0F - hole;
+         float beat = 1.0F + 0.12F * (1.0F + unrest * 2.0F) * Mathf.sin(t * (0.12F + unrest * 0.3F));
+         float r = (3.0F + 1.5F * unrest) * beat * (0.4F + 0.6F * left);
+         AnomalyDraw.glow(this.x, this.y, r * 6.5F, soft, 0.35F * f * left);
+         AnomalyDraw.glow(this.x, this.y, r * 3.0F, white, 0.6F * f * left);
+         for (int i = 0; i < 4; i++) {
+            boolean big = i % 2 == 0;
+            AnomalyDraw.ray(this.x, this.y, i * 45.0F + t * 0.15F, r * (big ? 6.0F : 3.4F), r * (big ? 0.42F : 0.3F), i == 0 || i == 2 ? white : warm, (big ? 0.8F : 0.5F) * f * left);
+         }
+         AnomalyDraw.ring(this.x, this.y, r * 3.3F, 0.9F, warm, 0.3F * f * left);
+         AnomalyDraw.glow(this.x, this.y, r * 1.7F, white, f * left);
+         AnomalyDraw.glow(this.x, this.y, r * 1.2F, white, f * left);
+         if (unrest > 0.3F) {
+            for (int i = 0; i < 6; i++) {
+               int seed = (int)(t / 4.0F) * 17 + i * 53;
+               float a = hash(seed) * 360.0F, len = r * (2.2F + hash(seed + 1) * 3.0F) * unrest;
+               AnomalyDraw.streak(this.x + Mathf.cosDeg(a) * len, this.y + Mathf.sinDeg(a) * len, a, len, 0.9F, white, 0.8F * f * left);
             }
          }
       }
 
-      if (var3 > 0.0F) {
-         float var16 = 1.0F + (this.order == null ? 0.0F : 1.2F * (float)this.eaten / (float)this.order.length);
-         float var17 = 9.0F * this.s * var3 * var16;
-         Draw.color(fx ? orangeDeep : warm, (fx ? 0.10F : 0.08F) * var1 * var3);
-         Fill.circle(this.x, this.y, var17 * 3.0F);
-         Draw.color(fx ? orange : soft, (fx ? 0.14F : 0.12F) * var1 * var3);
-         Fill.circle(this.x, this.y, var17 * 1.9F);
-         if (!fx) {
-            this.disc(var17, 0.0F, var5, var1, var3);
-         }
-         Draw.blend();
-         Draw.color(black, var1);
-         Fill.circle(this.x, this.y, var17);
+      if (hole > 0.0F) {
+         float r = 9.0F * this.s * hole * grow;
+         Color c1 = fx ? orangeDeep : warm, c2 = fx ? orange : soft, c3 = fx ? orangeHot : white;
+         AnomalyDraw.glow(this.x, this.y, r * 4.2F, c1, 0.4F * f * hole);
+         AnomalyDraw.glow(this.x, this.y, r * 2.3F, c2, 0.4F * f * hole);
 
-         for(int var18 = 0; var18 < 256; ++var18) {
-            if (this.bc[var18] != null && !(this.age - this.bs[var18] >= 45.0F) && !(this.age < this.bs[var18])) {
-               float var20 = (this.age - this.bs[var18]) / 45.0F;
-               float var22 = this.bx[var18] - this.x;
-               float var25 = this.by[var18] - this.y;
-               float var27 = (float)Math.sqrt((double)(var22 * var22 + var25 * var25)) * (1.0F - var20 * var20);
-               float var13 = (float)Math.atan2((double)var25, (double)var22) + var20 * 3.0F;
-               float var14 = this.x + (float)Math.cos((double)var13) * var27;
-               float var15 = this.y + (float)Math.sin((double)var13) * var27;
-               Draw.color(this.bc[var18], var1 * (1.0F - 0.3F * var20));
-               Fill.square(var14, var15, 4.2F * (1.0F - 0.85F * var20), var13 * 57.2958F + var20 * 360.0F);
+         // hot gas winding into the hole
+         for (int i = 0; i < 7; i++) {
+            float from = i * 51.4F + t * (1.5F + 0.15F * (i % 3));
+            float far = r * (2.3F + 0.35F * (i % 3));
+            AnomalyDraw.arc(this.x, this.y, far, r * 1.02F, from, 260.0F, r * 0.3F, i % 2 == 0 ? c1 : c2, (fx ? 0.55F : 0.3F) * f * hole);
+            AnomalyDraw.arc(this.x, this.y, far * 0.92F, r * 1.02F, from + 15.0F, 230.0F, r * 0.08F, c3, (fx ? 0.7F : 0.4F) * f * hole);
+         }
+
+         if (!fx) {
+            this.disc(r, 0.0F, (float)Math.PI, f, hole);
+         }
+
+         Draw.blend();
+         Draw.color(black, f);
+         Fill.circle(this.x, this.y, r);
+
+         for (int i = 0; i < 256; ++i) {
+            if (this.bc[i] != null && !(this.age - this.bs[i] >= 45.0F) && !(this.age < this.bs[i])) {
+               float k = (this.age - this.bs[i]) / 45.0F;
+               float dx = this.bx[i] - this.x;
+               float dy = this.by[i] - this.y;
+               float far = (float)Math.sqrt((double)(dx * dx + dy * dy));
+               float a0 = (float)Math.atan2((double)dy, (double)dx);
+               // the piece drags a trail along the way it came
+               AnomalyDraw.begin();
+               for (int n = 0; n <= 5; n++) {
+                  float b = Math.max(k - n * 0.035F, 0.0F);
+                  float d = far * (1.0F - b * b), a = a0 + b * 3.0F;
+                  AnomalyDraw.point(this.x + (float)Math.cos((double)a) * d, this.y + (float)Math.sin((double)a) * d, 3.0F * (1.0F - 0.85F * k) * (1.0F - n / 6.0F), 0.6F * f * k * (1.0F - n / 5.0F));
+               }
+               AnomalyDraw.end(this.bc[i]);
+               float d = far * (1.0F - k * k), a = a0 + k * 3.0F;
+               Draw.color(this.bc[i], f * (1.0F - 0.3F * k));
+               Fill.square(this.x + (float)Math.cos((double)a) * d, this.y + (float)Math.sin((double)a) * d, 4.2F * (1.0F - 0.85F * k), a * 57.2958F + k * 360.0F);
             }
          }
 
+         // the ring of light at the very edge, one side of it brighter
          Draw.blend(Blending.additive);
-         float[] var19 = new float[]{4.0F, 2.2F, 1.0F};
-         float[] var21 = new float[]{0.2F, 0.55F, 1.0F};
-
-         for(int var23 = 0; var23 < 3; ++var23) {
-            Lines.stroke(var19[var23] * var3);
-            Draw.color(fx ? (var23 == 2 ? orangeHot : (var23 == 1 ? orange : orangeDeep)) : (var23 == 2 ? white : (var23 == 1 ? soft : warm)), var21[var23] * var1);
-            Lines.circle(this.x, this.y, var17 * 1.06F);
-         }
+         AnomalyDraw.ring(this.x, this.y, r * 1.08F, r * 0.45F, c1, 0.5F * f * hole);
+         AnomalyDraw.ring(this.x, this.y, r * 1.05F, 0.8F + r * 0.1F, c2, 0.9F * f * hole);
+         AnomalyDraw.ring(this.x, this.y, r * 1.04F, 0.5F + r * 0.03F, c3, f * hole);
+         AnomalyDraw.arc(this.x, this.y, r * 1.06F, r * 1.06F, 90.0F + t * 0.4F, 220.0F, 0.9F + r * 0.14F, c3, f * hole);
 
          if (!fx) {
-            this.disc(var17, var5, 2.0F * var5, var1, var3);
+            this.disc(r, (float)Math.PI, 2.0F * (float)Math.PI, f, hole);
          }
 
-         for(int var24 = 0; var24 < 14; ++var24) {
-            float var26 = 0.004F + hash(var24 * 7) * 0.006F;
-            float var28 = (var2 * var26 + hash(var24)) % 1.0F;
-            float var29 = hash(var24 + 100) * 2.0F * var5 + var28 * 5.0F;
-            float var30 = var17 * (1.3F + 3.7F * (1.0F - var28));
-            Draw.color(fx ? (var24 % 3 == 0 ? orangeHot : orange) : (var24 % 3 == 0 ? white : warm), 0.8F * var1 * var3 * var28);
-            Fill.circle(this.x + (float)Math.cos((double)var29) * var30, this.y + (float)Math.sin((double)var29) * var30 * 0.8F, 0.9F);
+         // sparks falling in
+         for (int i = 0; i < 22; i++) {
+            float k = (t * (0.004F + hash(i * 7) * 0.006F) + hash(i)) % 1.0F;
+            float a = hash(i + 100) * 360.0F + k * 286.0F;
+            float d = r * (1.15F + 3.6F * (1.0F - k));
+            AnomalyDraw.streak(this.x + Mathf.cosDeg(a) * d, this.y + Mathf.sinDeg(a) * d, a + 90.0F + 45.0F * (1.0F - k * 0.6F), 3.0F + 5.0F * k, 0.9F, i % 3 == 0 ? c3 : c2, 0.95F * f * hole * Mathf.clamp(k * 3.0F));
          }
       }
 
       Draw.blend();
-      Drawf.light(this.x, this.y, (40.0F + 30.0F * var3) * this.s, fx && var3 > 0.0F ? orange : white, 0.5F * var1);
+      Drawf.light(this.x, this.y, (40.0F + 30.0F * hole) * this.s, fx && hole > 0.0F ? orange : white, 0.5F * f);
       Draw.reset();
    }
 }

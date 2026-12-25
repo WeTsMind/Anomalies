@@ -3,7 +3,6 @@ package anomalies;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
 import arc.math.Angles;
 import arc.math.Mathf;
 import arc.struct.Seq;
@@ -95,71 +94,52 @@ public class VortexAnomaly extends Anomaly {
 
    public void draw() {
       AnomalyShaders.distort(this.x, this.y, 34.0F, this.fade(), AnomalyShaders.VORTEX, 88.0F);
-      float var1 = this.fade();
-      float var2 = Time.time;
-      Draw.color(gray, 0.07F * var1);
-      Lines.stroke(1.0F);
-      Lines.circle(this.x, this.y, 32.0F);
+      float f = this.fade();
+      float t = Time.time;
+      // a haze of dust
+      AnomalyDraw.glow(this.x, this.y, 35.0F, gray, 0.22F * f);
+      AnomalyDraw.glow(this.x, this.y, 19.0F, dark, 0.4F * f);
 
-      for(int var3 = 0; var3 < 4; ++var3) {
-         float var4 = (float)var3 * 90.0F - var2 * 2.2F;
-         float var5 = this.x + Mathf.cosDeg(var4) * 32.0F;
-         float var6 = this.y + Mathf.sinDeg(var4) * 32.0F;
-
-         for(int var7 = 1; var7 <= 14; ++var7) {
-            float var8 = (float)var7 / 14.0F;
-            float var9 = var4 + var8 * 220.0F;
-            float var10 = 32.0F * (1.0F - var8);
-            float var11 = this.x + Mathf.cosDeg(var9) * var10;
-            float var12 = this.y + Mathf.sinDeg(var9) * var10;
-            Draw.color(gray, 0.16F * var1 * var8);
-            Lines.stroke(1.2F);
-            Lines.line(var5, var6, var11, var12);
-            var5 = var11;
-            var6 = var12;
-         }
+      // the arms wind inwards, everything turns the same way as a caught unit
+      for (int i = 0; i < 6; i++) {
+         float from = i * 60.0F + t * 2.4F;
+         AnomalyDraw.arc(this.x, this.y, 32.0F, 3.0F, from, 250.0F, 4.2F, i % 3 == 2 ? sand : gray, 0.34F * f);
+         AnomalyDraw.arc(this.x, this.y, 29.0F, 3.0F, from + 12.0F, 230.0F, 1.2F, light, 0.6F * f);
       }
 
-      for(int var13 = 0; var13 < 44; ++var13) {
-         float var15 = (var2 * 0.006F * this.dSp[var13] + this.dPh[var13]) % 1.0F;
-         float var17 = 3.0F + 29.0F * (1.0F - var15);
-         float var20 = this.dAng[var13] + var15 * 420.0F + var2 * 0.8F;
-         float var23 = var1 * Mathf.clamp(var15 * 6.0F) * Mathf.clamp((1.0F - var15) * 3.0F);
-         float var26 = this.x + Mathf.cosDeg(var20) * var17;
-         float var27 = this.y + Mathf.sinDeg(var20) * var17;
-         float var28 = this.dSz[var13] * (0.5F + (1.0F - var15) * 0.6F);
-         if (this.dSand[var13]) {
-            Draw.color(sand, var23);
-            Fill.circle(var26, var27, var28 * 0.6F);
+      for (int i = 0; i < 44; i++) {
+         float k = (t * 0.006F * this.dSp[i] + this.dPh[i]) % 1.0F;
+         float r = 3.0F + 29.0F * (1.0F - k);
+         float a = this.dAng[i] + k * 420.0F + t * 0.8F;
+         float al = f * Mathf.clamp(k * 6.0F) * Mathf.clamp((1.0F - k) * 3.0F);
+         float px = this.x + Mathf.cosDeg(a) * r, py = this.y + Mathf.sinDeg(a) * r;
+         float size = this.dSz[i] * (0.5F + (1.0F - k) * 0.6F);
+         Color c = this.dSand[i] ? sand : dark;
+         // the trail follows the circle the piece flies on
+         AnomalyDraw.begin();
+         for (int n = 0; n <= 4; n++) {
+            float b = a - n * (4.0F + 6.0F * k);
+            float br = r + n * 0.35F;
+            AnomalyDraw.point(this.x + Mathf.cosDeg(b) * br, this.y + Mathf.sinDeg(b) * br, size * 0.8F * (1.0F - n / 5.0F), al * 0.45F * (1.0F - n / 4.0F));
+         }
+         AnomalyDraw.end(c);
+         Draw.color(c, al);
+         if (this.dSand[i]) {
+            Fill.circle(px, py, size * 0.6F);
          } else {
-            Draw.color(dark, var23);
-            Fill.square(var26, var27, var28, var20 * 2.0F);
+            Fill.square(px, py, size, a * 2.0F);
+            Draw.color(gray, al);
+            Fill.square(px - size * 0.15F, py + size * 0.2F, size * 0.55F, a * 2.0F);
          }
       }
 
-      float[] var14 = new float[14];
-      float[] var16 = new float[14];
-
-      for(int var18 = 0; var18 < 14; ++var18) {
-         float var21 = (float)var18 * 25.714285F;
-         float var24 = 6.2F + Mathf.sinDeg(var21 * 3.0F + var2 * 4.0F) * 1.5F + Mathf.sinDeg(var21 * 5.0F - var2 * 6.0F) * 1.1F + Mathf.range(0.5F);
-         var14[var18] = this.x + Mathf.cosDeg(var21) * var24;
-         var16[var18] = this.y + Mathf.sinDeg(var21) * var24;
+      // the eye
+      AnomalyDraw.glow(this.x, this.y, 12.0F, dark, 0.85F * f);
+      for (int i = 0; i < 5; i++) {
+         AnomalyDraw.arc(this.x, this.y, 10.0F, 2.5F, i * 72.0F + t * 7.0F, 220.0F, 1.7F, i % 2 == 0 ? light : gray, 0.85F * f);
       }
-
-      float var19 = Mathf.chance(0.08) ? 0.6F : 1.0F;
-      Draw.color(dark, 0.75F * var1 * var19);
-      Fill.circle(this.x, this.y, 8.0F);
-      Draw.color(gray, var1 * var19);
-
-      for(int var22 = 0; var22 < 14; ++var22) {
-         int var25 = (var22 + 1) % 14;
-         Fill.tri(this.x, this.y, var14[var22], var16[var22], var14[var25], var16[var25]);
-      }
-
-      Draw.color(light, 0.9F * var1);
-      Fill.circle(this.x, this.y, 2.8F + Mathf.absin(var2, 7.0F, 1.0F));
-      Drawf.light(this.x, this.y, 40.0F, gray, 0.3F * var1);
+      AnomalyDraw.glow(this.x, this.y, 6.0F + Mathf.absin(t, 7.0F, 1.5F), light, 0.95F * f);
+      Drawf.light(this.x, this.y, 40.0F, gray, 0.3F * f);
       Draw.reset();
    }
 }
