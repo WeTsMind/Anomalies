@@ -1,6 +1,7 @@
 package anomalies;
 
 import arc.Core;
+import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
@@ -12,6 +13,7 @@ import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.entities.units.BuildPlan;
 import mindustry.graphics.Drawf;
+import mindustry.graphics.Layer;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.type.LiquidStack;
@@ -23,7 +25,7 @@ import mindustry.world.meta.BuildVisibility;
 /**
  * Water heater: stands on ice, snowy ice or snow and, with power, melts it into water: 20 water/second at 100%.
  * The efficiency depends on how frozen the floor is: ice 340%, snowy ice 170%, snow 100% (for the whole 2x2).
- * While it works, water shows between the body and the bottom part, and the orange stripes glow with heat.
+ * Water shows in the hole of the body as the block fills, and the ring of heat glows red while it works (water heater.ase).
  */
 public class WaterHeater extends AttributeCrafter {
    /** how frozen a floor is (per tile; a 2x2 block sums its 4 tiles) */
@@ -99,13 +101,18 @@ public class WaterHeater extends AttributeCrafter {
          }
          Draw.rect(WaterHeater.this.topRegion, this.x, this.y);
          Draw.rect(WaterHeater.this.glintRegion, this.x, this.y);
-         // the orange stripes glow with heat: fade in with the warmup and pulse slowly
+         // the ring glows with the usual red heat: fades in with the warmup and pulses slowly
          if (w > 0.001F) {
             float glow = w * (0.65F + 0.35F * Mathf.absin(Time.time, 9.0F, 1.0F));
-            Draw.color(1.0F, 1.0F, 1.0F, glow);
+            float z = Draw.z();
+            Draw.z(Layer.blockAdditive);
+            Draw.blend(Blending.additive);
+            Draw.color(1.0F, 0.22F, 0.22F, 0.8F * glow);
             Draw.rect(WaterHeater.this.heatRegion, this.x, this.y);
+            Draw.blend();
             Draw.color();
-            Drawf.light(this.x, this.y, 30.0F, Color.orange, 0.4F * glow);
+            Draw.z(z);
+            Drawf.light(this.x, this.y, 30.0F, Color.scarlet, 0.4F * glow);
          }
          Draw.reset();
       }
