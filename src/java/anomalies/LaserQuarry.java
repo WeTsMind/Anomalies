@@ -91,7 +91,27 @@ public class LaserQuarry extends ImpactQuarry {
             this.oreTiles[k] = where.get(k).size;
             this.oreAt[k] = where.get(k).toArray(Tile.class);
          }
-         if (this.acc == null || this.acc.length != this.ores.length) this.acc = new float[this.ores.length];
+         this.acc = new float[this.ores.length];
+      }
+
+      /** the block was built, moved to another place (claw, payload) or got a new neighbour: look at the ore under it again,
+       *  keeping the leftover fractions when the ore is the same */
+      @Override
+      public void onProximityUpdate() {
+         super.onProximityUpdate();
+         Item[] was = this.ores;
+         float[] left = this.acc;
+         this.countOres();
+         if (was != null && left != null && java.util.Arrays.equals(was, this.ores)) this.acc = left;
+      }
+
+      /** carried: there is no ore under it until it is put down */
+      @Override
+      public void pickedUp() {
+         super.pickedUp();
+         this.ores = new Item[0];
+         this.oreTiles = new int[0];
+         this.acc = new float[0];
       }
 
       @Override

@@ -68,6 +68,12 @@ public class CliffCrusher extends Block {
       for (int i = 0; i < 3; i++) this.teeth[i] = Core.atlas.find(this.name + "-tooth" + (i + 1));
    }
 
+   /** it gives the glumite out on every side, not only forward: conveyors along its sides bend towards it */
+   @Override
+   public boolean rotatedOutput(int x, int y) {
+      return false;
+   }
+
    @Override
    public TextureRegion[] icons() {
       return new TextureRegion[]{this.region};

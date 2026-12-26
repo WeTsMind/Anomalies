@@ -143,6 +143,7 @@ public class RoboClaw extends Block {
          b.wantMode = m;
          b.delay = Math.max(p[2].y + (full ? p[5].y << 15 : 0), 0);
          b.emptyOnly = full && (p[5].x & 1) != 0;
+         b.leaveMakers = !full || (p[5].x & 2) == 0;
          b.srcTile = b.dstTile = null;
          b.scanTimer = SCAN_NOW;
       });
@@ -213,6 +214,12 @@ public class RoboClaw extends Block {
             || b.block instanceof mindustry.world.blocks.payloads.PayloadBlock;
    }
 
+   /** payload conveyors and every block that makes, holds or moves payloads: constructors, loaders, unit factories... */
+   static boolean handlesPayloads(Block b) {
+      return b.acceptsPayload || b.outputsPayload || b instanceof mindustry.world.blocks.payloads.PayloadConveyor
+            || b instanceof mindustry.world.blocks.payloads.PayloadBlock;
+   }
+
    public class ClawBuild extends Building {
       static final int GO_FROM = 0, GRAB = 1, GO_TO = 2, RELEASE = 3;
 
@@ -221,6 +228,8 @@ public class RoboClaw extends Block {
       public Point2 from2 = new Point2(NONE, NONE), to2 = new Point2(NONE, NONE);
       /** blocks: leave a block that still has items in it */
       public boolean emptyOnly;
+      /** blocks: never take payload conveyors and the blocks that make or move payloads, only what lies on them */
+      public boolean leaveMakers = true;
       /** areas: the tile the claw works with now, null = none found; found anew by findSource() and findDest() */
       Tile srcTile, dstTile;
       /** areas: the last tiles chosen (items and units go round the area), and the time since the last look over it */
@@ -428,7 +437,7 @@ public class RoboClaw extends Block {
          if (this.mode == MODE_BLOCK && p instanceof BuildPayload) {
             BuildPayload bp = (BuildPayload) p;
             return bp.block().size <= RoboClaw.this.maxBlockSize && bp.build.team == this.team && !(bp.block() instanceof CoreBlock)
-                  && !this.stillFull(bp.build) ? p : null;
+                  && !this.stillFull(bp.build) && !this.leftAlone(bp.block()) ? p : null;
          }
          if (this.mode == MODE_UNIT && p instanceof UnitPayload) {
             Unit un = ((UnitPayload) p).unit;
@@ -442,9 +451,14 @@ public class RoboClaw extends Block {
          if (t == null || t.build == null) return null;
          Building b = t.build;
          if (b == this || b.team != this.team || b.block.size > RoboClaw.this.maxBlockSize || !b.canPickup() || b.block instanceof CoreBlock) return null;
-         if (b.block instanceof RoboClaw || this.stillFull(b)) return null;
+         if (b.block instanceof RoboClaw || this.stillFull(b) || this.leftAlone(b.block)) return null;
          if (this.delivered(t.x, t.y) || this.delivered(b.tile.x, b.tile.y)) return null;
          return b;
+      }
+
+      /** a block the claw may not carry because of the leaveMakers rule */
+      boolean leftAlone(Block b) {
+         return this.leaveMakers && handlesPayloads(b);
       }
 
       /** a block that must be emptied before the claw takes it */
@@ -979,7 +993,7 @@ public class RoboClaw extends Block {
 
       /** the whole state for configure(); the delay is cut in two, since a point keeps only 16 bits a side when it is sent */
       Point2[] state(Point2 f, Point2 f2, Point2 t, Point2 t2, int m, int d, boolean empty) {
-         return new Point2[]{f.cpy(), t.cpy(), new Point2(m, d & 0x7fff), f2.cpy(), t2.cpy(), new Point2(empty ? 1 : 0, d >> 15)};
+         return new Point2[]{f.cpy(), t.cpy(), new Point2(m, d & 0x7fff), f2.cpy(), t2.cpy(), new Point2((empty ? 1 : 0) | (this.leaveMakers ? 0 : 2), d >> 15)};
       }
 
       Point2[] stateMode(int m) {
@@ -1026,6 +1040,14 @@ public class RoboClaw extends Block {
                   .colspan(3).size(338f, 48f).disabled(c -> this.wantMode != MODE_BLOCK).get();
             empty.getLabel().setWrap(true);
             empty.getLabelCell().growX();
+            t.row();
+            arc.scene.ui.CheckBox makers = t.check(Core.bundle.get("anomalies.claw.makers"), this.leaveMakers, on -> {
+               Point2[] s = this.stateMode(this.wantMode);
+               s[5].x = s[5].x & ~2 | (on ? 0 : 2);
+               this.configure(s);
+            }).colspan(3).size(338f, 48f).disabled(c -> this.wantMode != MODE_BLOCK).get();
+            makers.getLabel().setWrap(true);
+            makers.getLabelCell().growX();
             t.row();
             // the timer: how long the load lies at the pick-up tile before the claw takes it
             t.add(Core.bundle.get("anomalies.claw.delay")).colspan(2).width(224f).right();
@@ -1104,7 +1126,7 @@ public class RoboClaw extends Block {
 
       @Override
       public byte version() {
-         return 4;
+         return 5;
       }
 
       @Override
@@ -1127,6 +1149,7 @@ public class RoboClaw extends Block {
          write.i(Point2.pack(this.from2.x, this.from2.y));
          write.i(Point2.pack(this.to2.x, this.to2.y));
          write.bool(this.emptyOnly);
+         write.bool(this.leaveMakers);
       }
 
       @Override
@@ -1158,6 +1181,7 @@ public class RoboClaw extends Block {
             this.to2.set(Point2.unpack(read.i()));
             this.emptyOnly = read.bool();
          }
+         if (revision >= 5) this.leaveMakers = read.bool();
       }
    }
 }

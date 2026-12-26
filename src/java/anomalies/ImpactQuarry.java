@@ -206,7 +206,7 @@ public class ImpactQuarry extends Block {
       public int[] fuel = new int[3];
       public int strikes;
       public float lastStrike = -1000.0F;
-      /** ore tiles under the quarry, counted once */
+      /** ore tiles under the quarry, counted again whenever it is moved */
       Item[] ores;
       int[] oreTiles;
       float interval;
@@ -245,6 +245,26 @@ public class ImpactQuarry extends Block {
             this.perStrike[k] = ImpactQuarry.this.rates.get(this.ores[k], 0.0F) * (STRIKE_TIME / 60.0F) * this.oreTiles[k] / (ImpactQuarry.this.size * ImpactQuarry.this.size);
             this.strikeTotal += this.perStrike[k];
          }
+      }
+
+      /** the block was built, moved to another place (claw, payload) or got a new neighbour: look at the ore under it again,
+       *  keeping the leftover fractions when the ore is the same */
+      @Override
+      public void onProximityUpdate() {
+         super.onProximityUpdate();
+         Item[] was = this.ores;
+         float[] left = this.carry;
+         this.countOres();
+         if (was != null && left != null && java.util.Arrays.equals(was, this.ores)) this.carry = left;
+      }
+
+      /** carried: there is no ore under it until it is put down */
+      @Override
+      public void pickedUp() {
+         super.pickedUp();
+         this.ores = new Item[0];
+         this.oreTiles = new int[0];
+         this.carry = new float[0];
       }
 
       /** ore released by one strike, per ore of {@link #ores}, and their sum */

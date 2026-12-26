@@ -42,17 +42,20 @@ public class MinigunTurret extends ItemTurret {
    /** barrels: 0 left, 1 middle, 2 right */
    public TextureRegion[] gunRegions = new TextureRegion[3], gunOutlineRegions = new TextureRegion[3];
 
+   /** how far the whole tower (body, barrels, muzzles) is moved back from the turning point, world units:
+    *  the back of its outline (sprite y 118) then lies right on the edge of the block when it looks up */
+   public static final float TOWER_BACK = 3.25F;
    /** barrel muzzles, world units from the centre: x to the right, y forward (sprite pixels / 4) */
    public static final float[] GUN_X = {-3.875F, 0.0F, 3.875F};
    /** per barrel, from the turning point: the side barrels end at sprite y 7, the middle one 8 pixels further back (y 15) */
    public static final float[] GUN_Y = {14.25F + MinigunTurret.PIVOT_FWD, 12.25F + MinigunTurret.PIVOT_FWD, 14.25F + MinigunTurret.PIVOT_FWD};
    /**
-    * The tower turns about the middle of its body, sprite y 84 on the 128x128 canvas: 20 px (5 world units) behind the
+    * The middle of the body is at sprite y 84 on the 128x128 canvas: 20 px (5 world units) behind the
     * canvas centre. So the tower's sprites are drawn this far in front of the turning point (the turret's position).
     */
-   public static final float PIVOT_FWD = 5.0F;
+   public static final float PIVOT_FWD = 5.0F - TOWER_BACK;
    /** the base sits at x 16..111, y 21..116 on the canvas: drawn this much off so it is centred on the block */
-   public static final float BASE_DX = 0.125F, BASE_DY = 1.125F;
+   public static final float BASE_DX = 0.0F, BASE_DY = 1.25F;
 
    public float mountHealth = 1600.0F;
    public float barrelRecoil = 1.25F;
@@ -257,7 +260,7 @@ public class MinigunTurret extends ItemTurret {
       Draw.z(Layer.turret - 1.0F);
       Draw.rect(this.baseRegion, m.x + BASE_DX, m.y + BASE_DY);
 
-      // the tower turns about the middle of its body: the sprites' centre is PIVOT_FWD in front of it
+      // the sprites' centre is PIVOT_FWD in front of the turning point, which is TOWER_BACK in front of the middle of the body
       float px = m.x + Angles.trnsx(m.rotation, PIVOT_FWD), py = m.y + Angles.trnsy(m.rotation, PIVOT_FWD);
       Draw.z(Layer.turret - 0.5F);
       Drawf.shadow(this.bodyRegion, px - 1.5F, py - 1.5F, rot);

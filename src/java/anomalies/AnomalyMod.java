@@ -96,12 +96,15 @@ public class AnomalyMod extends Mod {
    public static Block modularTungstenWall;
    public static Block leadWall;
    public static Block glumiteWall;
+   public static Block smallGlumiteWall;
    public static Block aquatiumWall;
    public static Block efernumWall;
    public static Item antiTankExplosive;
    public static Item efernumAlloy;
    public static ModuleBlock explosionModule;
+   public static ModuleBlock smallExplosionModule;
    public static ModuleBlock shieldModule;
+   public static ModuleBlock smallShieldModule;
    public static Block fuelGenerator;
    public static Block solarPanel;
    public static Block largeSolarPanel;
@@ -487,23 +490,29 @@ public class AnomalyMod extends Mod {
       cliffCrusher = new CliffCrusher("cliff-crusher");
       // upgraded battery (1x1): 5000 power; the light strip goes red -> yellow -> green with the charge
       modernBattery = new ModernBattery("modern-battery");
-      // modular tungsten wall (2x2): 1500 health; a 2x2 module is placed onto it from the build menu
+      // modular tungsten wall (2x2): 2000 health; a 2x2 module is placed onto it from the build menu
       modularTungstenWall = new ModularWall("modular-tungsten-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.tungsten, 24, Items.silicon, 8}));
          this.size = 2;
-         this.health = 1500;
+         this.health = 2000;
       }};
-      // glumite wall (2x2): 900 health, takes 2x2 modules
+      // glumite wall (2x2): 1500 health, takes 2x2 modules
       glumiteWall = new ModularWall("glumite-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{glumite, 24}));
          this.size = 2;
+         this.health = 1500;
+      }};
+      // small glumite wall (1x1): 900 health, takes only 1x1 modules
+      smallGlumiteWall = new ModularWall("small-glumite-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{glumite, 8}));
+         this.size = 1;
          this.health = 900;
       }};
-      // aquatium wall (2x2): 1800 health, takes modules like the other modular walls
+      // aquatium wall (2x2): 2600 health, takes modules like the other modular walls
       aquatiumWall = new ModularWall("aquatium-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{aquatium, 24}));
          this.size = 2;
-         this.health = 1800;
+         this.health = 2600;
       }};
       // efernum wall (2x2): 4000 health, no modules; may throw the unit that attacks it 2 tiles away for 300 damage
       efernumWall = new EfernumWall("efernum-wall") {{
@@ -511,19 +520,23 @@ public class AnomalyMod extends Mod {
          this.size = 2;
          this.health = 4000;
       }};
-      // lead wall (2x2): 650 health, no modules; like plastanium walls it blocks power node lasers and absorbs lasers
+      // lead wall (2x2): 1100 health, no modules; like plastanium walls it blocks power node lasers and absorbs lasers
       leadWall = new mindustry.world.blocks.defense.Wall("lead-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 24}));
          this.size = 2;
-         this.health = 650;
+         this.health = 1100;
          this.insulated = true;
          this.absorbLasers = true;
       }};
       // explosion module (2x2, 20 anti-tank explosive), placed onto a modular wall: when the wall is destroyed it deals
       // 550 damage to enemies within 4 tiles
       explosionModule = new ExplosionModule("explosion-module");
+      // small explosion module (1x1, 8 anti-tank explosive), for 1x1 modular walls: 100 damage within 3 tiles
+      smallExplosionModule = new ExplosionModule("small-explosion-module", 1, 8, 100F, 3F);
       // shield module (2x2): a square force field over the wall, with half of the wall's health
       shieldModule = new ShieldModule("shield-module");
+      // small shield module (1x1), for 1x1 modular walls: the field has 30% of the wall's health
+      smallShieldModule = new ShieldModule("small-shield-module", 1, 0.3F, ItemStack.with(new Object[]{goldNugget, 10, ruby, 20, Items.silicon, 20}));
       WallModules.init();
       // synthetic fuel: a highly flammable liquid (burns and explodes more readily than oil); icon synthetic-fuel.png
       syntheticFuel = new Liquid("synthetic-fuel", DistillationMachine.FUEL_COLOR) {{

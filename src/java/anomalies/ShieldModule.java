@@ -20,13 +20,13 @@ import mindustry.world.meta.StatUnit;
 
 /**
  * Shield module (2x2): placed onto a modular wall, it puts a square force field over the wall, a little bigger than it.
- * The field has {@link #FRACTION} of the wall's full health. It stops enemy bullets that fly into it and takes the
+ * The field has {@link #fraction} of the wall's full health. It stops enemy bullets that fly into it and takes the
  * damage the wall would take (explosions, melee) first. After {@link #REGEN_DELAY} without hits it recharges; broken, it
  * comes back full after {@link #BROKEN_TIME}.
  */
 public class ShieldModule extends ModuleBlock {
    public static final Color COLOR = Color.valueOf("af4753");
-   /** shield health as a part of the wall's full health */
+   /** shield health of the 2x2 module as a part of the wall's full health */
    static final float FRACTION = 0.5F;
    /** how far the field reaches past the wall on every side, world units */
    static final float MARGIN = 2F;
@@ -45,14 +45,22 @@ public class ShieldModule extends ModuleBlock {
       Draw.reset();
    }).layer(Layer.shields + 0.1F);
 
+   /** this module's shield health as a part of the wall's full health */
+   final float fraction;
+
    public ShieldModule(String name) {
-      super(name);
-      this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.ruby, 100, AnomalyMod.goldNugget, 20, Items.silicon, 40}));
-      this.size = 2;
+      this(name, 2, FRACTION, ItemStack.with(new Object[]{AnomalyMod.ruby, 100, AnomalyMod.goldNugget, 20, Items.silicon, 40}));
    }
 
-   static float maxShield(ModularWall.ModularWallBuild w) {
-      return w.maxHealth() * FRACTION;
+   public ShieldModule(String name, int size, float fraction, ItemStack[] cost) {
+      super(name);
+      this.requirements(Category.defense, BuildVisibility.shown, cost);
+      this.size = size;
+      this.fraction = fraction;
+   }
+
+   float maxShield(ModularWall.ModularWallBuild w) {
+      return w.maxHealth() * this.fraction;
    }
 
    static float half(ModularWall.ModularWallBuild w) {
@@ -132,7 +140,7 @@ public class ShieldModule extends ModuleBlock {
    @Override
    public void setStats() {
       super.setStats();
-      this.stats.add(Stat.shieldHealth, FRACTION * 100F, StatUnit.percent);
+      this.stats.add(Stat.shieldHealth, this.fraction * 100F, StatUnit.percent);
       this.stats.add(Stat.cooldownTime, BROKEN_TIME / 60F, StatUnit.seconds);
    }
 }

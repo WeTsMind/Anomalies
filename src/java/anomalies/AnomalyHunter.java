@@ -28,19 +28,17 @@ public class AnomalyHunter extends UnitType {
    static final Color glow = Color.valueOf("1f6bff");
    static final Color mid = Color.valueOf("4aa3ff");
    static final Color core = Color.valueOf("d8edff");
-   static final Color rift = Color.valueOf("58FFF9");
-   static final Color riftCore = Color.valueOf("d2fffc");
    static final float laserRange = 110.0F;
    static final float killTime = 1160.0F;
    static final float muzzle = 6.0F;
-   /** the sprites share one 256x256 canvas (4 px = 1 world unit), the unit centre is the canvas centre */
-   static final float CENTER = 128.0F;
-   static final float CANVAS = 64.0F;
-   /** rear ends of the wings (left, right), sprite pixels (y down) */
-   static final float[][] WING_TIPS = new float[][]{{82.5F, 167.5F}, {173.5F, 167.5F}};
+   /** the sprites (anomaly_hunter.ase: Layer 1 hunter.png with its own outline, Layer 2 hunter-cell.png, the team mark) are
+    *  64x64 (4 px = 1 world unit), the unit centre is the canvas centre */
+   static final float CENTER = 32.0F;
+   /** rear corners of the hull (left, right), where the ribbons start: sprite pixels (y down) */
+   static final float[][] WING_TIPS = new float[][]{{13.5F, 45.5F}, {50.5F, 45.5F}};
    static final int WING_TRAIL_LEN = 34;
    static final float WING_TRAIL_HALF = 0.5F;
-   /** palette of the wings: the trail is painted with it */
+   /** colours of the ribbons */
    static final Color trailTail = Color.valueOf("5757c1");
    static final Color trailHead = Color.valueOf("8aa3f4");
    static final Color trailCore = new Color();
@@ -49,11 +47,7 @@ public class AnomalyHunter extends UnitType {
    static final Map<Unit, SeraphUnit.WingTrail[]> trails = new WeakHashMap();
    /** burning an anomaly by hand: while a player sits in the hunter and holds the fire button */
    static final Map<Unit, Manual> manual = new WeakHashMap();
-   static final float[][] coils = new float[][]{{-1.8F, 6.5F}, {1.8F, 6.5F}, {-6.9F, 1.5F}, {6.9F, 1.5F}, {-5.6F, -3.0F}, {5.6F, -3.0F}};
-   static final int[][] links = new int[][]{{0, 2}, {2, 4}, {1, 3}, {3, 5}};
    static final Map<Unit, float[]> beams = new WeakHashMap();
-   static TextureRegion symbol;
-   TextureRegion wingRegion;
 
    public AnomalyHunter(String var1) {
       super(var1);
@@ -70,12 +64,11 @@ public class AnomalyHunter extends UnitType {
       this.rotateSpeed = 9.0F;
       this.range = 110.0F;
       this.maxRange = 110.0F;
-      this.engineOffset = 9.0F;
-      this.engineSize = 3.0F;
+      this.engineOffset = 7.0F;
+      this.engineSize = 2.7F;
       this.engineColor = Color.valueOf("7fdcff");
       this.outlines = false;
       this.outlineColor = Color.valueOf("141a2c");
-      this.drawCell = false;
 
       // invisible weapon with a harmless bullet: it only lets the game treat the fire button as "shooting" for a player inside the hunter
       Weapon fire = new Weapon();
@@ -104,7 +97,6 @@ public class AnomalyHunter extends UnitType {
 
    public void load() {
       super.load();
-      this.wingRegion = Core.atlas.find(this.name + "-wing");
       if (Core.atlas.has(this.name + "-icon")) {
          TextureRegion icon = Core.atlas.find(this.name + "-icon");
          this.fullIcon = icon;
@@ -216,11 +208,6 @@ public class AnomalyHunter extends UnitType {
 
    }
 
-   static float hash(int var0) {
-      double var1 = Math.sin((double)var0 * 12.9898) * 43758.5453;
-      return (float)(var1 - Math.floor(var1));
-   }
-
    static float lx(Unit var0, float var1, float var2) {
       double var3 = Math.toRadians((double)var0.rotation);
       return var0.x + (float)(Math.cos(var3) * (double)var2 + Math.sin(var3) * (double)var1);
@@ -229,31 +216,6 @@ public class AnomalyHunter extends UnitType {
    static float ly(Unit var0, float var1, float var2) {
       double var3 = Math.toRadians((double)var0.rotation);
       return var0.y + (float)(Math.sin(var3) * (double)var2 - Math.cos(var3) * (double)var1);
-   }
-
-   static void bolt(float var0, float var1, float var2, float var3, int var4, float var5, float var6) {
-      float var7 = var2 - var0;
-      float var8 = var3 - var1;
-      float var9 = (float)Math.sqrt((double)(var7 * var7 + var8 * var8));
-      if (!(var9 < 0.01F)) {
-         float var10 = -var8 / var9;
-         float var11 = var7 / var9;
-         byte var12 = 5;
-         float var13 = var0;
-         float var14 = var1;
-
-         for(int var15 = 1; var15 <= var12; ++var15) {
-            float var16 = (float)var15 / (float)var12;
-            float var17 = var15 == var12 ? 0.0F : (hash(var4 + var15 * 7) - 0.5F) * 2.0F * var5;
-            float var18 = var0 + var7 * var16 + var10 * var17;
-            float var19 = var1 + var8 * var16 + var11 * var17;
-            Lines.stroke(var6 * (0.2F + 0.8F * (float)Math.sin(Math.PI * (double)((float)var15 - 0.5F) / (double)var12)));
-            Lines.line(var13, var14, var18, var19);
-            var13 = var18;
-            var14 = var19;
-         }
-
-      }
    }
 
    /** World position of a sprite pixel (y down, canvas centre = unit centre). */
@@ -266,8 +228,8 @@ public class AnomalyHunter extends UnitType {
       out[1] = unit.y + lx * s + ly * c;
    }
 
-   /** The two wings (under the hull) and the blue ribbons behind their rear ends. */
-   void drawWingsAndTrails(Unit unit) {
+   /** The blue ribbons behind the rear corners of the hull, under it. */
+   void drawTrails(Unit unit) {
       float z = unit.elevation > 0.5F ? (this.lowAltitude ? Layer.flyingUnitLow : Layer.flyingUnit) : this.groundLayer;
       SeraphUnit.WingTrail[] t = trails.get(unit);
       if (t != null) {
@@ -285,12 +247,6 @@ public class AnomalyHunter extends UnitType {
          Draw.blend();
          Draw.reset();
       }
-      if (this.wingRegion != null && this.wingRegion.found()) {
-         Draw.z(z - 0.03F);
-         Draw.color(Color.white);
-         Draw.rect(this.wingRegion, unit.x, unit.y, CANVAS, CANVAS, unit.rotation - 90.0F);
-         Draw.reset();
-      }
    }
 
    /** no shadow and no dark soft blob under the unit */
@@ -305,7 +261,7 @@ public class AnomalyHunter extends UnitType {
    }
 
    public void draw(Unit var1) {
-      this.drawWingsAndTrails(var1);
+      this.drawTrails(var1);
       TurretPatch.shadowOff();
       try {
          super.draw(var1);
@@ -316,26 +272,6 @@ public class AnomalyHunter extends UnitType {
       float var3 = var2 == null ? 0.0F : var2[2];
       Draw.z(116.0F);
       Draw.blend(Blending.additive);
-      int var4 = (int)(Time.time / 3.0F);
-      float var5 = 0.7F + 0.3F * hash(var4 * 7 + var1.id);
-      float var6 = (0.5F + 0.5F * var3) * var5;
-
-      for(int var7 = 0; var7 < links.length; ++var7) {
-         float[] var8 = coils[links[var7][0]];
-         float[] var9 = coils[links[var7][1]];
-         float var10 = lx(var1, var8[0], var8[1]);
-         float var11 = ly(var1, var8[0], var8[1]);
-         float var12 = lx(var1, var9[0], var9[1]);
-         float var13 = ly(var1, var9[0], var9[1]);
-         int var14 = var4 * 31 + var7 * 101 + var1.id * 13;
-         Draw.color(rift, 0.25F * var6);
-         bolt(var10, var11, var12, var13, var14, 1.1F, 2.4F);
-         Draw.color(rift, 0.8F * var6);
-         bolt(var10, var11, var12, var13, var14, 1.1F, 1.2F);
-         Draw.color(riftCore, var6);
-         bolt(var10, var11, var12, var13, var14, 1.1F, 0.5F);
-      }
-
       if (var2 != null && var3 > 0.01F) {
          float var15 = lx(var1, 0.0F, muzzle);
          float var17 = ly(var1, 0.0F, muzzle);
@@ -357,19 +293,6 @@ public class AnomalyHunter extends UnitType {
          Fill.circle(var15, var17, 3.0F * var3);
       }
 
-      Draw.blend();
-      Draw.reset();
-      if (symbol == null) {
-         symbol = Core.atlas.find(var1.type.name + "-symbol");
-      }
-
-      Draw.z(117.0F);
-      Draw.blend(Blending.additive);
-      float var16 = 0.85F + 0.15F * Mathf.absin(Time.time, 20.0F, 1.0F);
-      Draw.color(rift, 0.22F * var16);
-      Draw.rect(symbol, var1.x, var1.y, 19.0F, 19.0F, Time.time * 2.0F);
-      Draw.color(riftCore, 0.45F * var16);
-      Draw.rect(symbol, var1.x, var1.y, 14.0F, 14.0F, Time.time * 2.0F);
       Draw.blend();
       Draw.reset();
    }
