@@ -97,6 +97,7 @@ public class ExcavatorUnit extends UnitType {
       });
       Events.run(EventType.Trigger.update, ExcavatorUnit::updateZoneInput);
       Events.run(EventType.Trigger.draw, ExcavatorUnit::drawZones);
+      WallCutterSave.init();
    }
 
    /** a rectangle of tiles to clear (inclusive tile coordinates), shared by all excavators sent there together */
@@ -289,6 +290,7 @@ public class ExcavatorUnit extends UnitType {
 
    @Override
    public void update(Unit unit) {
+      WallCutterSave.restoreAI(unit); // a unit that was saved inside a block or another unit
       super.update(unit);
       State s = state(unit);
 

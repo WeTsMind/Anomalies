@@ -347,6 +347,13 @@ public class AnomalyShaders {
       Draw.draw(z - 0.05F, () -> pass(x, y, radius, fade, style, 0.0F, 0.0F, 1.0F, 0.0F));
    }
 
+   /** The same, at once: for drawing inside the floor renderer (its underwater pass), where nothing can be queued. */
+   public static void distortNow(float x, float y, float radius, float fade, Style style) {
+      if (usable() && visible(x, y, radius, radius)) {
+         pass(x, y, radius, fade, style, 0.0F, 0.0F, 1.0F, 0.0F);
+      }
+   }
+
    /** Same, but for an oriented box (mirror anomalies): half sizes along the local axes and rotation in degrees. */
    public static void distortBox(float x, float y, float halfW, float halfH, float rotation, float fade, Style style, float z) {
       float reach = Math.max(halfW, halfH);

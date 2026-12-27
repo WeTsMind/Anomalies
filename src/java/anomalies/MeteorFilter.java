@@ -17,7 +17,7 @@ import java.lang.reflect.Constructor;
 /**
  * Meteor map generator ("метеоритный генератор"), a filter of the map editor's Generate window (and of the custom game
  * map filters). The whole map becomes open space with meteors floating in it:
- *  - each meteor is a lumpy round rock of ferric stone, regolith, ice or stone, sometimes with patches of another kind;
+ *  - each meteor is a lumpy round rock of ferric stone, regolith, ice, stone or meteorite floor, sometimes with patches of another kind;
  *  - some neighbouring meteors are joined by straight bridges of metal floor (metal floor 1);
  *  - big meteors can have craters: rings, or parts of rings, of cliffs;
  *  - clumps of meteorite wall stand on the meteors, never on the way from bridge to bridge.
@@ -39,7 +39,7 @@ public class MeteorFilter extends GenerateFilter {
 
    /** the meteor rocks */
    static Block[] rocks() {
-      return new Block[]{Blocks.ferricStone, Blocks.regolith, Blocks.ice, Blocks.stone};
+      return new Block[]{Blocks.ferricStone, Blocks.regolith, Blocks.ice, Blocks.stone, AnomalyMod.meteorFloor};
    }
 
    transient volatile Layout layout;

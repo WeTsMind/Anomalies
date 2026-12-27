@@ -104,6 +104,7 @@ public class AnomalyMod extends Mod {
    public static Block smallEfernumWall;
    public static Block trashBurner;
    public static Block meteorWall;
+   public static Block meteorFloor;
    public static Item antiTankExplosive;
    public static Item efernumAlloy;
    public static ModuleBlock explosionModule;
@@ -222,10 +223,14 @@ public class AnomalyMod extends Mod {
       glumiteOre = new OreBlock("glumite-wall-ore", glumite);
       ((Floor)glumiteOre).variants = 2;
       ((OreBlock)glumiteOre).wallOre = true;
-      // meteor wall: a rock wall for the map editor, like the vanilla stone wall; sprites meteor-wall1, meteor-wall2
+      // meteor wall: a rock wall for the map editor, like the vanilla stone wall; sprites meteor-wall1, meteor-wall2 in sprites/blocks/environment (the game takes the ground and walls only from there)
       meteorWall = new mindustry.world.blocks.environment.StaticWall("meteor-wall");
       meteorWall.variants = 2;
       meteorWall.mapColor.set(Color.valueOf("3c4448"));
+      // meteor floor: the ground that goes with it, for the map editor; sprite meteor-floor in the same folder
+      meteorFloor = new Floor("meteor-floor", 0);
+      ((Floor)meteorFloor).wall = meteorWall;
+      meteorFloor.mapColor.set(Color.valueOf("2c3138"));
       // carbonaceous chondrite: a second coal, same stats as vanilla coal (hardness 2, burns like coal); ore sprite carbonaceous-chondrite-ore1
       chondrite = new Item("carbonaceous-chondrite", Color.valueOf("2e1919")) {
          {

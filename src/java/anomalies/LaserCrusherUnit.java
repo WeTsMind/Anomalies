@@ -135,6 +135,7 @@ public class LaserCrusherUnit extends UnitType {
 
    @Override
    public void update(Unit unit) {
+      WallCutterSave.restoreAI(unit); // a unit that was saved inside a block or another unit
       super.update(unit);
       State s = state(unit);
       Tile wall = null;

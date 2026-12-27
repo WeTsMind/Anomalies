@@ -21,10 +21,12 @@ public class AnomalyTurret extends PowerTurret {
    static final Color cGlow = Color.valueOf("ffd21f");
    static final Color cBody = Color.valueOf("ffe95e");
    static final Color cCore = Color.valueOf("fff8d0");
-   static final float glowBack = 2.5F;
+   /** the glowing core, world units: fits the dark disc in the middle of the head */
+   static final float GLOW_SIZE = 11.0F;
    static final float FLASH = 26.0F;
-   static final float[] BUMP_F = new float[]{-9.0F, -9.0F, -9.25F, -7.5F, -7.5F, -4.25F, -4.25F};
-   static final float[] BUMP_R = new float[]{-4.0F, 4.0F, 0.0F, -5.375F, 5.375F, -5.125F, 5.125F};
+   /** the yellow bumps of the head, forward and right of its centre: three points on the rear one, two on each front one */
+   static final float[] BUMP_F = new float[]{-4.75F, -4.75F, -4.75F, 2.0F, 2.0F, 3.5F, 3.5F};
+   static final float[] BUMP_R = new float[]{-1.75F, 1.75F, 0.0F, -4.0F, 4.0F, -3.75F, 3.75F};
    static final BallLightningAnomaly fx = new BallLightningAnomaly();
    TextureRegion glowRegion;
 
@@ -39,6 +41,7 @@ public class AnomalyTurret extends PowerTurret {
    public AnomalyTurret(String var1) {
       super(var1);
       this.size = 2;
+      this.outlineIcon = false; // the sprite has its own outline
       this.health = 900;
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{Items.silicon, 120, Items.titanium, 80, Items.graphite, 60}));
       this.consumePower(1.0F);
@@ -121,8 +124,8 @@ public class AnomalyTurret extends PowerTurret {
          this.lastHeat = this.heat;
          float var1 = Time.time - this.shotTime;
          float var2 = (float)Math.pow((double)Mathf.clamp(1.0F - var1 / AnomalyTurret.this.reload), (double)1.8F) * AnomalyTurret.this.recoil;
-         float var3 = this.x - AnomalyTurret.tx(this.rotation, 2.5F + var2);
-         float var4 = this.y - AnomalyTurret.ty(this.rotation, 2.5F + var2);
+         float var3 = this.x - AnomalyTurret.tx(this.rotation, var2);
+         float var4 = this.y - AnomalyTurret.ty(this.rotation, var2);
          float var5 = 0.5F + 0.5F * (float)Math.sin((double)(Time.time / 18.0F));
          float var6 = Math.min(1.0F, 0.35F + 0.4F * Math.min(1.0F, this.efficiency) + 0.1F * var5 + 0.4F * this.heat);
          // the core glows only while the turret is supplied with power
@@ -135,7 +138,7 @@ public class AnomalyTurret extends PowerTurret {
          Draw.blend(Blending.additive);
          if (powered > 0.01F) {
             Draw.alpha(var6);
-            float var7 = 28.0F * (1.0F + 0.06F * this.heat);
+            float var7 = GLOW_SIZE * (1.0F + 0.06F * this.heat);
             Draw.rect(AnomalyTurret.this.glowRegion, var3, var4, var7, var7, Mathf.mod(Time.time * 0.5F, 360.0F));
          }
          float var8 = TurretPatch.begin(this, var1);

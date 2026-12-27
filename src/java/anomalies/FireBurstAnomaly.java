@@ -19,6 +19,8 @@ public class FireBurstAnomaly extends Anomaly {
    static final float HALF = 8.0F;
    static final float R_TOP = 15.0F;
    static final float HOLD = 420.0F;
+   /** the fire on the ground: over every block and turret head (Layer.turret = 50), under the ground units (60) */
+   static final float GROUND_Z = 55.0F;
    static final int PARTS = 90;
    static final int EMBERS = 16;
    float spin;
@@ -102,10 +104,10 @@ public class FireBurstAnomaly extends Anomaly {
    }
 
    public void draw() {
-      AnomalyShaders.distort(this.x, this.y, 16.0F, this.fade(), AnomalyShaders.FIRE, 39.9F);
+      AnomalyShaders.distort(this.x, this.y, 16.0F, this.fade(), AnomalyShaders.FIRE, GROUND_Z);
       float f = this.fade();
       float t = Time.time;
-      Draw.z(39.9F);
+      Draw.z(GROUND_Z);
       Draw.blend(Blending.additive);
       // glowing ground
       float breathe = 0.9F + 0.1F * Mathf.sin(t * 0.06F);
@@ -135,7 +137,7 @@ public class FireBurstAnomaly extends Anomaly {
 
          // the whirl: its far half is under the units, the near half over them
          for (int half = 0; half < 2; half++) {
-            Draw.z(half == 0 ? 39.9F : 116.0F);
+            Draw.z(half == 0 ? GROUND_Z : 116.0F);
 
             for (int i = 0; i < 90; i++) {
                float k = (hash(i * 3 + 1) + t * (0.006F + hash(i + 7) * 0.006F) * (0.5F + on)) % 1.0F;

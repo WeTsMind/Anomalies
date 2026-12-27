@@ -7,6 +7,7 @@ import arc.math.Mathf;
 import arc.struct.Seq;
 import arc.util.Time;
 import java.util.Objects;
+import mindustry.Vars;
 import mindustry.entities.Units;
 import mindustry.gen.Unit;
 import mindustry.graphics.Drawf;
@@ -101,8 +102,38 @@ public class WhirlpoolAnomaly extends Anomaly {
       }
    }
 
+   /** the layer without the liquid's own effect: right over the floor, under everything else */
+   static final float FLOOR_Z = 9.0F;
+
+   /** the middle is on a liquid that the game draws with its moving surface effect */
+   boolean underSurface() {
+      Tile t = Vars.world.tileWorld(this.x, this.y);
+      return Vars.renderer.animateWater && t != null && t.floor().cacheLayer.liquid;
+   }
+
+   /**
+    * The picture goes into the liquid itself, before the game puts the surface effect (ripples, glints) over it, so the
+    * whirlpool is under that effect and only shows where there is liquid. With animated water off there is no such effect:
+    * then it lies right on the floor.
+    */
    public void draw() {
-      AnomalyShaders.distort(this.x, this.y, 10.0F, this.fade(), AnomalyShaders.WHIRLPOOL, 88.0F);
+      if (this.underSurface()) {
+         Vars.renderer.blocks.floor.drawUnderwater(() -> {
+            AnomalyShaders.distortNow(this.x, this.y, 10.0F, this.fade(), AnomalyShaders.WHIRLPOOL);
+            this.picture();
+            Draw.color();
+         });
+      } else {
+         AnomalyShaders.distort(this.x, this.y, 10.0F, this.fade(), AnomalyShaders.WHIRLPOOL, FLOOR_Z);
+         Draw.z(FLOOR_Z);
+         this.picture();
+      }
+      Drawf.light(this.x, this.y, 22.0F, cyan, 0.12F * this.fade());
+      Draw.reset();
+   }
+
+   /** the waves and the foam */
+   void picture() {
       float f = this.fade();
       if (AnomalyShaders.usable()) {
          f *= 0.8F; // semi-transparent: the twisted liquid underneath must stay visible
@@ -140,8 +171,5 @@ public class WhirlpoolAnomaly extends Anomaly {
          float r = 5.8F + 3.6F * k;
          AnomalyDraw.glow(this.x + Mathf.cosDeg(a) * r, this.y + Mathf.sinDeg(a) * r, 0.9F - 0.3F * k, Color.white, Mathf.clamp(k * 5.0F) * (1.0F - k) * f);
       }
-
-      Drawf.light(this.x, this.y, 22.0F, cyan, 0.12F * f);
-      Draw.reset();
    }
 }
