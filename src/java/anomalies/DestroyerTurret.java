@@ -117,6 +117,11 @@ public class DestroyerTurret extends ItemTurret {
       }
    }
 
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      TurretPatch.plan(this, plan, LOWER, this.barrelRegions);
+   }
+
    public class DestroyerBuild extends ItemTurret.ItemTurretBuild {
       int lastCounter;
       /** when each barrel last fired */

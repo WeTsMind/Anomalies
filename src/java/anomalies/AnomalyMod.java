@@ -95,10 +95,15 @@ public class AnomalyMod extends Mod {
    public static Block modernBattery;
    public static Block modularTungstenWall;
    public static Block leadWall;
+   public static Block smallLeadWall;
    public static Block glumiteWall;
    public static Block smallGlumiteWall;
    public static Block aquatiumWall;
+   public static Block smallAquatiumWall;
    public static Block efernumWall;
+   public static Block smallEfernumWall;
+   public static Block trashBurner;
+   public static Block meteorWall;
    public static Item antiTankExplosive;
    public static Item efernumAlloy;
    public static ModuleBlock explosionModule;
@@ -217,6 +222,10 @@ public class AnomalyMod extends Mod {
       glumiteOre = new OreBlock("glumite-wall-ore", glumite);
       ((Floor)glumiteOre).variants = 2;
       ((OreBlock)glumiteOre).wallOre = true;
+      // meteor wall: a rock wall for the map editor, like the vanilla stone wall; sprites meteor-wall1, meteor-wall2
+      meteorWall = new mindustry.world.blocks.environment.StaticWall("meteor-wall");
+      meteorWall.variants = 2;
+      meteorWall.mapColor.set(Color.valueOf("3c4448"));
       // carbonaceous chondrite: a second coal, same stats as vanilla coal (hardness 2, burns like coal); ore sprite carbonaceous-chondrite-ore1
       chondrite = new Item("carbonaceous-chondrite", Color.valueOf("2e1919")) {
          {
@@ -488,7 +497,7 @@ public class AnomalyMod extends Mod {
       windTurbine = new WindTurbine("wind-turbine");
       // cliff crusher (2x2): faces a rock wall and crushes the glumite in it, 0.7 per second
       cliffCrusher = new CliffCrusher("cliff-crusher");
-      // upgraded battery (1x1): 5000 power; the light strip goes red -> yellow -> green with the charge
+      // upgraded battery (1x1): 5000 power; the light strip goes from light grey to golden brown with the charge
       modernBattery = new ModernBattery("modern-battery");
       // modular tungsten wall (2x2): 2000 health; a 2x2 module is placed onto it from the build menu
       modularTungstenWall = new ModularWall("modular-tungsten-wall") {{
@@ -514,17 +523,37 @@ public class AnomalyMod extends Mod {
          this.size = 2;
          this.health = 2600;
       }};
+      // small aquatium wall (1x1): 1200 health, takes only 1x1 modules
+      smallAquatiumWall = new ModularWall("small-aquatium-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{aquatium, 8}));
+         this.size = 1;
+         this.health = 1200;
+      }};
       // efernum wall (2x2): 4000 health, no modules; may throw the unit that attacks it 2 tiles away for 300 damage
       efernumWall = new EfernumWall("efernum-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{efernumAlloy, 24}));
          this.size = 2;
          this.health = 4000;
       }};
+      // small efernum wall (1x1): 1900 health, throws attackers away like the big one
+      smallEfernumWall = new EfernumWall("small-efernum-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{efernumAlloy, 8}));
+         this.size = 1;
+         this.health = 1900;
+      }};
       // lead wall (2x2): 1100 health, no modules; like plastanium walls it blocks power node lasers and absorbs lasers
       leadWall = new mindustry.world.blocks.defense.Wall("lead-wall") {{
          this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 24}));
          this.size = 2;
          this.health = 1100;
+         this.insulated = true;
+         this.absorbLasers = true;
+      }};
+      // small lead wall (1x1): 500 health, otherwise the same as the big one
+      smallLeadWall = new mindustry.world.blocks.defense.Wall("small-lead-wall") {{
+         this.requirements(Category.defense, BuildVisibility.shown, ItemStack.with(new Object[]{Items.lead, 8}));
+         this.size = 1;
+         this.health = 500;
          this.insulated = true;
          this.absorbLasers = true;
       }};
@@ -674,6 +703,8 @@ public class AnomalyMod extends Mod {
             this.drawer = new DrawMulti(new DrawRegion("-bottom"), new DrawBoiling(), new DrawDefault());
          }
       };
+      // trash burner (1x1): burns any item brought to it, 10 power/s
+      trashBurner = new TrashBurner("trash-burner");
       // small payload conveyor: a 2x2 vanilla-like payload conveyor with a glow while it moves
       smallPayloadConveyor = new SmallPayloadConveyor("small-payload-conveyor");
       // minigun: 3x3 turret that can stand on top of other blocks (TurretMounts)

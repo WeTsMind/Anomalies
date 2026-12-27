@@ -19,7 +19,8 @@ import java.lang.reflect.Constructor;
  * map filters). The whole map becomes open space with meteors floating in it:
  *  - each meteor is a lumpy round rock of ferric stone, regolith, ice or stone, sometimes with patches of another kind;
  *  - some neighbouring meteors are joined by straight bridges of metal floor (metal floor 1);
- *  - big meteors can have craters: rings, or parts of rings, of cliffs.
+ *  - big meteors can have craters: rings, or parts of rings, of cliffs;
+ *  - clumps of meteorite wall stand on the meteors, never on the way from bridge to bridge.
  *
  * The editor calls apply(GenerateInput) once per tile, in any order (the preview even skips tiles), so the whole layout
  * is worked out once per seed, map size and settings and then only looked up.
@@ -33,6 +34,8 @@ public class MeteorFilter extends GenerateFilter {
    public float bridges = 0.6F;
    /** how many craters the meteors have */
    public float craters = 1.0F;
+   /** how much meteorite wall stands on the meteors */
+   public float walls = 1.0F;
 
    /** the meteor rocks */
    static Block[] rocks() {
@@ -47,7 +50,8 @@ public class MeteorFilter extends GenerateFilter {
          slider("meteor-amount", () -> this.amount, f -> this.amount = f, 0.2F, 3.0F, 0.1F),
          slider("meteor-size", () -> this.size, f -> this.size = f, 0.4F, 2.5F, 0.1F),
          slider("meteor-bridges", () -> this.bridges, f -> this.bridges = f, 0.0F, 1.0F, 0.05F),
-         slider("meteor-craters", () -> this.craters, f -> this.craters = f, 0.0F, 3.0F, 0.1F)
+         slider("meteor-craters", () -> this.craters, f -> this.craters = f, 0.0F, 3.0F, 0.1F),
+         slider("meteor-walls", () -> this.walls, f -> this.walls = f, 0.0F, 3.0F, 0.1F)
       };
    }
 
@@ -80,7 +84,7 @@ public class MeteorFilter extends GenerateFilter {
          in.block = Blocks.cliff;
          in.packedData = PackedTileData.get(0, l.cliff[i], (byte)0, (byte)0);
       } else {
-         in.block = Blocks.air;
+         in.block = l.rock[i] ? AnomalyMod.meteorWall : Blocks.air;
          in.packedData = 0L;
       }
    }
@@ -101,14 +105,18 @@ public class MeteorFilter extends GenerateFilter {
    /** the generated map */
    static class Layout {
       final int w, h, seed;
-      final float amount, size, bridges, craters;
+      final float amount, size, bridges, craters, walls;
       final Block[] floor;
       /** cliff directions (the vanilla cliff's tile data), 0 = no cliff */
       final byte[] cliff;
+      /** meteorite wall here */
+      final boolean[] rock;
+      /** the ways between the bridges, kept free of meteorite wall */
+      final boolean[] way;
 
       boolean matches(MeteorFilter f, int w, int h) {
          return this.w == w && this.h == h && this.seed == f.seed && this.amount == f.amount && this.size == f.size
-            && this.bridges == f.bridges && this.craters == f.craters;
+            && this.bridges == f.bridges && this.craters == f.craters && this.walls == f.walls;
       }
 
       Layout(MeteorFilter f, int w, int h) {
@@ -119,9 +127,12 @@ public class MeteorFilter extends GenerateFilter {
          this.size = f.size;
          this.bridges = f.bridges;
          this.craters = f.craters;
+         this.walls = f.walls;
          int n = w * h;
          this.floor = new Block[n];
          this.cliff = new byte[n];
+         this.rock = new boolean[n];
+         this.way = new boolean[n];
          for (int i = 0; i < n; i++) this.floor[i] = Blocks.space;
          // 0 space, 1 meteor, 2 bridge
          byte[] kind = new byte[n];
@@ -253,6 +264,40 @@ public class MeteorFilter extends GenerateFilter {
                this.cliff[i] = (byte)bits;
             }
          }
+
+         // clumps of meteorite wall; an own random, so that the meteors and craters of a seed stay as they were
+         Rand rocky = new Rand(this.seed * 6271L + 101);
+         for (int m = 0; m < made; m++) {
+            float r = mr[m];
+            int number = Math.round(this.walls * r / 5.0F * rocky.random(0.6F, 1.4F));
+            for (int c = 0; c < number; c++) {
+               float cr = 1.4F + rocky.random(r * 0.22F);
+               float d = r * Mathf.sqrt(rocky.random(0.05F, 1.0F));
+               float a = rocky.random(Mathf.PI2);
+               float ccx = mx[m] + Mathf.cos(a) * d, ccy = my[m] + Mathf.sin(a) * d;
+               int noiseSeed = rocky.nextInt();
+               int reach = (int)(cr * 1.6F) + 2;
+               for (int y = (int)ccy - reach; y <= (int)ccy + reach; y++) {
+                  for (int x = (int)ccx - reach; x <= (int)ccx + reach; x++) {
+                     if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                     int i = x + y * w;
+                     if (kind[i] != 1 || this.way[i] || nearWall(wall, x, y)) continue;
+                     float rough = (Simplex.noise2d(noiseSeed, 2, 0.5, 1.0 / 5.0, x, y) - 0.5F) * cr * 1.1F;
+                     if (Mathf.dst(x, y, ccx, ccy) <= cr + rough) this.rock[i] = true;
+                  }
+               }
+            }
+         }
+      }
+
+      /** a crater's cliff on the tile or next to it */
+      boolean nearWall(boolean[] wall, int x, int y) {
+         for (int oy = Math.max(0, y - 1); oy <= Math.min(this.h - 1, y + 1); oy++) {
+            for (int ox = Math.max(0, x - 1); ox <= Math.min(this.w - 1, x + 1); ox++) {
+               if (wall[ox + oy * this.w]) return true;
+            }
+         }
+         return false;
       }
 
       /** a straight bridge of metal floor between two meteors, laid over open space only */
@@ -264,10 +309,11 @@ public class MeteorFilter extends GenerateFilter {
          for (int y = Math.max(0, ly); y <= Math.min(this.h - 1, hy); y++) {
             for (int x = Math.max(0, lx); x <= Math.min(this.w - 1, hx); x++) {
                int i = x + y * this.w;
-               if (kind[i] == 1) continue;
                float t = Mathf.clamp(((x - x1) * vx + (y - y1) * vy) / len2);
                float px = x1 + vx * t, py = y1 + vy * t;
-               if (Mathf.dst(x, y, px, py) <= half + 0.5F) {
+               float away = Mathf.dst(x, y, px, py);
+               if (away <= half + 1.5F) this.way[i] = true;
+               if (kind[i] != 1 && away <= half + 0.5F) {
                   kind[i] = 2;
                   this.floor[i] = Blocks.metalFloor;
                }

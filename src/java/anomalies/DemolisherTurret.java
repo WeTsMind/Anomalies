@@ -79,6 +79,11 @@ public class DemolisherTurret extends ItemTurret {
       }
    }
 
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      TurretPatch.plan(this, plan, LOWER, this.barrelRegion);
+   }
+
    public class DemolisherBuild extends ItemTurret.ItemTurretBuild {
       float lastHeat;
       float shotTime = -100000.0F;

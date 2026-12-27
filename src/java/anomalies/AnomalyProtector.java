@@ -64,6 +64,12 @@ public class AnomalyProtector extends Block {
       this.radarGlowRegion = Core.atlas.find(this.name + "-radar-glow");
    }
 
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      super.drawPlanRegion(plan, list);
+      Draw.rect(this.radarRegion, plan.drawx(), plan.drawy());
+   }
+
    public void drawPlace(int var1, int var2, int var3, boolean var4) {
       super.drawPlace(var1, var2, var3, var4);
       Drawf.dashCircle((float)var1 * 8.0F + this.offset, (float)var2 * 8.0F + this.offset, 80.0F, glow);

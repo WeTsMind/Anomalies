@@ -25,7 +25,7 @@ import mindustry.world.meta.BuildVisibility;
  *    cutter-barrel.png). Before it fires they spread apart, each {@link #SPREAD} px outward and forward, as far as in
  *    cutter-barrel-open.png;</li>
  *    <li>cutter.png: the head, on top of the barrel;</li>
- *    <li>cutter-preview.png / cutter-icon.png: the whole turret for plans and menus.</li>
+ *    <li>cutter-preview.png: the head with the prongs, seen while it is being built; cutter-icon.png: the whole turret for menus.</li>
  * </ul>
  * The turret turns around the middle of the base; its textures sit {@link #LOWER} units behind it. When it fires the whole
  * turret (head, barrel, outline) kicks back. The shell does 100 damage; at the shot, 4 shards fly apart behind it to both
@@ -80,6 +80,11 @@ public class CutterTurret extends ItemTurret {
          this.fullIcon = icon;
          this.uiIcon = icon;
       }
+   }
+
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      TurretPatch.plan(this, plan, LOWER, this.headOutlineRegion, this.prongLeftRegion, this.prongRightRegion);
    }
 
    public class CutterBuild extends ItemTurret.ItemTurretBuild {

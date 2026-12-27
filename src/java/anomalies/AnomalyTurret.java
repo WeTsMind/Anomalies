@@ -58,6 +58,13 @@ public class AnomalyTurret extends PowerTurret {
       super.load();
       this.glowRegion = Core.atlas.find(this.name + "-glow");
       TurretPatch.foreshadowSound(this);
+      // the menu icon is a picture of its own: the head is bigger than the base
+      this.fullIcon = this.uiIcon = arc.Core.atlas.find(this.name + "-icon");
+   }
+
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      TurretPatch.plan(this, plan, 0.0F);
    }
 
    static class OrbShot extends BulletType {

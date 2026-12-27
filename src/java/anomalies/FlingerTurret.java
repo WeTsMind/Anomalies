@@ -112,6 +112,11 @@ public class FlingerTurret extends ItemTurret {
       }
    }
 
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      TurretPatch.plan(this, plan, 0.0F, this.barrelRegion);
+   }
+
    public class FlingerBuild extends ItemTurret.ItemTurretBuild {
       float lastHeat;
       float shotTime = -100000.0F;

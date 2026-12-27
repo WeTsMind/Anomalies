@@ -13,12 +13,11 @@ import mindustry.world.meta.BuildVisibility;
 
 /**
  * Upgraded battery (1x1): stores 5000 power. The white light strip under the case (seen through its slits) changes colour with
- * the charge: red when empty, yellow at half, green when full. Sprites: modern-battery (icon), -base (case), -light (white strip).
+ * the charge: from light grey (empty) to golden brown (full). Sprites: modern-battery (icon), -base (case), -light (white strip).
  */
 public class ModernBattery extends Battery {
-   static final Color EMPTY = Color.valueOf("e0102a");
-   static final Color HALF = Color.valueOf("ffd04a");
-   static final Color FULL = Color.valueOf("6dff8c");
+   static final Color EMPTY = Color.valueOf("ededed");
+   static final Color FULL = Color.valueOf("ba914d");
    static final Color tmp = new Color();
 
    public TextureRegion baseRegion;
@@ -46,9 +45,15 @@ public class ModernBattery extends Battery {
       return new TextureRegion[]{this.region};
    }
 
+   /** the vanilla battery's plan has a "-top" layer, which this block has no sprite for: it showed the "oh no" picture */
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      Draw.rect(this.region, plan.drawx(), plan.drawy());
+   }
+
    /** Colour of the light strip for a charge of 0..1. */
    static Color chargeColor(float f) {
-      return f < 0.5F ? tmp.set(EMPTY).lerp(HALF, f * 2F) : tmp.set(HALF).lerp(FULL, (f - 0.5F) * 2F);
+      return tmp.set(EMPTY).lerp(FULL, f);
    }
 
    public class ModernBatteryBuild extends BatteryBuild {

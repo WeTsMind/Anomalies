@@ -55,6 +55,22 @@ public class TurretPatch {
       }
    }
 
+   /** a build plan that looks like the turret itself: the base unturned, then the parts under the head, then the head, turned with the
+       plan and drawn `lower` world units behind the turning point */
+   public static void plan(Turret turret, mindustry.entities.units.BuildPlan plan, float lower, arc.graphics.g2d.TextureRegion... under) {
+      float x = plan.drawx(), y = plan.drawy(), rot = plan.rotation * 90.0F;
+      float px = x - arc.math.Mathf.cosDeg(rot) * lower, py = y - arc.math.Mathf.sinDeg(rot) * lower;
+      if (turret.drawer instanceof mindustry.world.draw.DrawTurret) {
+         mindustry.world.draw.DrawTurret d = (mindustry.world.draw.DrawTurret)turret.drawer;
+         if (d.base != null && d.base.found()) Draw.rect(d.base, x, y);
+         if (d.outline != null && d.outline.found()) Draw.rect(d.outline, px, py, rot - 90.0F);
+      }
+      for (arc.graphics.g2d.TextureRegion r : under) {
+         if (r != null && r.found()) Draw.rect(r, px, py, rot - 90.0F);
+      }
+      Draw.rect(turret.region, px, py, rot - 90.0F);
+   }
+
    private static float clamp01(float var0) {
       return var0 < 0.0F ? 0.0F : (var0 > 1.0F ? 1.0F : var0);
    }

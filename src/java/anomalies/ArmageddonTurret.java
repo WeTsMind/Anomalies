@@ -19,7 +19,7 @@ import mindustry.world.meta.BuildVisibility;
  * everything around it on its way, 300 damage a second to each target. Every shot kicks the head back a little and
  * lightning flickers for a moment on the yellow bumps at the front of its two prongs, the same lightning the ball has.
  *
- * Sprites (armagedon.ase): name (the head, pointing up, centred on its pivot), name-base, name-preview (the icon).
+ * Sprites (armagedon.ase): name (the head, pointing up, centred on its pivot), name-base, name-icon.
  */
 public class ArmageddonTurret extends PowerTurret {
    /** damage a second to each target the ball strikes */
@@ -83,6 +83,18 @@ public class ArmageddonTurret extends PowerTurret {
             ball.life = (ball.orad + 16.0F) / TurretBall.SPEED;
          }
       }
+   }
+
+   @Override
+   public void load() {
+      super.load();
+      // the menu icon is a picture of its own: the head is bigger than the base
+      this.fullIcon = this.uiIcon = arc.Core.atlas.find(this.name + "-icon");
+   }
+
+   @Override
+   public void drawPlanRegion(mindustry.entities.units.BuildPlan plan, arc.util.Eachable<mindustry.entities.units.BuildPlan> list) {
+      TurretPatch.plan(this, plan, 0.0F);
    }
 
    public class ArmageddonBuild extends PowerTurretBuild {
