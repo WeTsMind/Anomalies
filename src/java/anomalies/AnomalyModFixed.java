@@ -28,6 +28,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
    public static Block destroyer;
    public static Block smasher;
    public static Block bigPayloadConveyor;
+   public static Block glumiteConveyor;
    public static GroundConstructor groundConstructor;
    public static Block empTower;
    public static Block goldWall;
@@ -123,6 +124,12 @@ public class AnomalyModFixed extends AnomalyModGolden {
       try {
          bigPayloadConveyor = new BigPayloadConveyor("big-payload-conveyor");
          groundConstructor = new GroundConstructor("ground-constructor");
+      } catch (Throwable e) {
+         Log.err(e);
+      }
+
+      try {
+         glumiteConveyor = new GlumiteConveyor("glumite-conveyor");
       } catch (Throwable e) {
          Log.err(e);
       }

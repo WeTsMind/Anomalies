@@ -17,10 +17,10 @@ import mindustry.world.blocks.storage.CoreBlock;
 import mindustry.world.meta.BuildVisibility;
 
 public class SeraphCore extends CoreBlock {
-   /** the lids are full 96x96 canvases from seraph_core.ase, so when closed they sit right on the core centre */
+   /** the lids are full 96x96 canvases, so when closed they sit right on the core centre */
    static final float LID_L = 0.0F, LID_R = 0.0F;
-   /** how far each lid slides out; the lids overlap by 27 px, this leaves a ~48 px gap, enough for the whole Seraph */
-   static final float OPEN = 9.5F;
+   /** how far each lid slides out; the lids meet edge to edge, this leaves a 48 px gap, enough for the whole Seraph */
+   static final float OPEN = 6.0F;
    TextureRegion seraphBase;
    TextureRegion seraphLidL;
    TextureRegion seraphLidR;
@@ -102,7 +102,7 @@ public class SeraphCore extends CoreBlock {
          if (var0 >= 0.0F && var0 < SeraphAnim.OPEN_END) {
             this.drawSeraph(Mathf.clamp(var1 / OPEN * 5.0F));
          }
-         // right lid first: in seraph_core.ase the left lid lies over the right one
+         // the lids part down the middle
          Draw.rect(SeraphCore.this.seraphLidR, this.x + LID_R + var1, this.y);
          Draw.color(this.team.color);
          Draw.rect(SeraphCore.this.seraphTeamR, this.x + LID_R + var1, this.y);

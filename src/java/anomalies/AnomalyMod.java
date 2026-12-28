@@ -198,11 +198,11 @@ public class AnomalyMod extends Mod {
       meteorWall = new mindustry.world.blocks.environment.StaticWall("meteor-wall");
       meteorWall.variants = 2;
       meteorWall.mapColor.set(Color.valueOf("3c4448"));
-      // meteor floor: the ground that goes with it, for the map editor; sprite meteor-floor in the same folder
-      meteorFloor = new Floor("meteor-floor", 0);
+      // meteor floor: the ground that goes with it, for the map editor; sprites meteor-floor1..3 (picked at random per tile) in the same folder
+      meteorFloor = new Floor("meteor-floor", 3);
       ((Floor)meteorFloor).wall = meteorWall;
       meteorFloor.mapColor.set(Color.valueOf("2c3138"));
-      // carbonaceous chondrite: a second coal, same stats as vanilla coal (hardness 2, burns like coal); ore sprite carbonaceous-chondrite-ore1
+      // carbonaceous chondrite: a second coal, same stats as vanilla coal (hardness 2, burns like coal); ore sprites carbonaceous-chondrite-ore1..4
       chondrite = new Item("carbonaceous-chondrite", Color.valueOf("2e1919")) {
          {
             this.hardness = Items.coal.hardness;
@@ -215,7 +215,7 @@ public class AnomalyMod extends Mod {
          }
       };
       chondriteOre = new OreBlock("carbonaceous-chondrite-ore", chondrite);
-      ((Floor)chondriteOre).variants = 1;
+      ((Floor)chondriteOre).variants = 4;
       ((OreBlock)chondriteOre).oreDefault = true;
       ((OreBlock)chondriteOre).oreThreshold = 0.85F;
       ((OreBlock)chondriteOre).oreScale = 25.0F;

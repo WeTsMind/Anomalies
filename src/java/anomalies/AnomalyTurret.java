@@ -22,11 +22,11 @@ public class AnomalyTurret extends PowerTurret {
    static final Color cBody = Color.valueOf("ffe95e");
    static final Color cCore = Color.valueOf("fff8d0");
    /** the glowing core, world units: fits the dark disc in the middle of the head */
-   static final float GLOW_SIZE = 11.0F;
+   static final float GLOW_SIZE = 9.0F;
    static final float FLASH = 26.0F;
-   /** the yellow bumps of the head, forward and right of its centre: three points on the rear one, two on each front one */
-   static final float[] BUMP_F = new float[]{-4.75F, -4.75F, -4.75F, 2.0F, 2.0F, 3.5F, 3.5F};
-   static final float[] BUMP_R = new float[]{-1.75F, 1.75F, 0.0F, -4.0F, 4.0F, -3.75F, 3.75F};
+   /** the golden edges of the head, forward and right of its centre: three points on the rear chevron, the elbows, the tips of the horns */
+   static final float[] BUMP_F = new float[]{-6.0F, -6.0F, -4.75F, 1.75F, 1.75F, 7.75F, 7.75F};
+   static final float[] BUMP_R = new float[]{-1.0F, 1.0F, 0.0F, -6.25F, 6.25F, -3.4F, 3.4F};
    static final BallLightningAnomaly fx = new BallLightningAnomaly();
    TextureRegion glowRegion;
 
