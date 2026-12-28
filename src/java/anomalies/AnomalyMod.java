@@ -126,6 +126,7 @@ public class AnomalyMod extends Mod {
    public static Block roboClaw;
    public static Block extendedClaw;
    public static Block explosiveMixer;
+   public static Block slagMixer;
    public static Block smallPayloadConveyor;
    public static Block berylliumCrucible;
    public static Block efernumCrucible;
@@ -676,6 +677,31 @@ public class AnomalyMod extends Mod {
             this.consumePower(70.0F / 60.0F);
             this.outputItem = new ItemStack(AnomalyMod.antiTankExplosive, 1);
             this.drawer = new DrawMulti(new DrawRegion("-bottom"), new DrawBoiling(), new DrawDefault());
+         }
+      };
+      // slag mixer (shlakomes.ase): 2 copper + 2 carbonaceous chondrite -> 20 slag/s, 20 power/s; its slag shows in the round window
+      slagMixer = new GenericCrafter("slag-mixer") {
+         {
+            this.requirements(Category.crafting, BuildVisibility.shown, ItemStack.with(new Object[]{Items.graphite, 20, Items.lead, 40, Items.copper, 10}));
+            this.size = 2;
+            this.health = 200;
+            this.craftTime = 60.0F;
+            this.itemCapacity = 10;
+            this.liquidCapacity = 60.0F;
+            this.consumeItems(ItemStack.with(new Object[]{Items.copper, 2, AnomalyMod.chondrite, 2}));
+            this.consumePower(20.0F / 60.0F);
+            this.outputLiquid = new mindustry.type.LiquidStack(mindustry.content.Liquids.slag, 20.0F / 60.0F);
+            this.ambientSound = mindustry.gen.Sounds.loopSmelter;
+            this.ambientSoundVolume = 0.05F;
+            // the window is 8 units wide in the middle of the 16-unit block: the slag goes a little under its edge
+            this.drawer = new DrawMulti(new DrawRegion("-bottom"), new mindustry.world.draw.DrawBlock() {
+               @Override
+               public void draw(mindustry.gen.Building build) {
+                  // full while it works, even when a conduit takes all the slag away at once; otherwise as much as is left inside
+                  float fill = Math.max(build.warmup(), build.liquids.get(mindustry.content.Liquids.slag) / build.block.liquidCapacity);
+                  if (fill > 0.001F) mindustry.world.blocks.liquid.LiquidBlock.drawTiledFrames(build.block.size, build.x, build.y, 3.0F, mindustry.content.Liquids.slag, Math.min(fill, 1.0F));
+               }
+            }, new DrawDefault());
          }
       };
       // trash burner (1x1): burns any item brought to it, 10 power/s

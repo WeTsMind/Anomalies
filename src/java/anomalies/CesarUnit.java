@@ -5,7 +5,6 @@ import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
-import arc.math.Angles;
 import arc.math.Mathf;
 import arc.struct.Seq;
 import arc.util.Time;
@@ -13,10 +12,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import mindustry.Vars;
 import mindustry.content.Items;
-import mindustry.gen.Legsc;
-import mindustry.gen.LegsUnit;
 import mindustry.gen.Unit;
-import mindustry.graphics.Layer;
 import mindustry.type.Item;
 import mindustry.type.UnitType;
 
@@ -25,9 +21,9 @@ import mindustry.type.UnitType;
  * - cesar.png the head and cesar-cell.png its team-coloured cell turn together with the unit;
  * - cesar-seg-1..4.png: each hangs from the previous one and follows its angle with a lag;
  * - a yellow hexagon of hover rings spreads from under the head;
- * - it mines copper and lead only, the laser starts at the end of the last segment, so it turns its tail to the ore.
- * The entity is a legged unit without legs: it hovers over buildings and deep water, only the depth of a rock massif stops it, like the Ophan. A plain hover
- * unit is solid to buildings and would be destroyed right inside the core it appears from.
+ * - it mines copper and lead only, the laser starts at the end of the last segment, so the tail
+ *   curls towards the ore while the head keeps its direction (see CesarEntity.prefRotation).
+ * It is a ground unit: it hovers over deep water, but walls and buildings stop it (see CesarEntity).
  */
 public class CesarUnit extends UnitType {
    /** distance from the centre of the previous segment to the centre of this one, world units (the first is measured from the unit centre) */
@@ -36,6 +32,10 @@ public class CesarUnit extends UnitType {
    static final float[] FOLLOW = {0.24F, 0.21F, 0.19F, 0.17F};
    /** the biggest bend between two neighbours, degrees, so the segments never come apart */
    static final float MAX_BEND = 28.0F;
+   /** the same while mining: the tail must reach round to the ore in front of the head */
+   static final float MINE_BEND = 50.0F;
+   /** how fast the tail curls towards the ore */
+   static final float CURL_SPEED = 0.12F;
    /** from the centre of the last segment to the notch at its end, where the mining laser starts */
    static final float LASER_BACK = 2.75F;
    static final Color HOVER = Color.valueOf("ffd27e");
@@ -48,7 +48,9 @@ public class CesarUnit extends UnitType {
 
    public CesarUnit(String name) {
       super(name);
-      this.constructor = LegsUnit::create;
+      CesarEntity.register();
+      this.constructor = CesarEntity::new;
+      this.flying = false;
       this.alwaysUnlocked = true;
       this.isEnemy = false;
       this.health = 350.0F;
@@ -64,12 +66,8 @@ public class CesarUnit extends UnitType {
       this.itemCapacity = 30;
       this.buildSpeed = 1.5F;
 
-      this.legCount = 0;
-      this.allowLegStep = true;
-      this.legPhysicsLayer = false;
       this.hovering = true;
       this.canDrown = false;
-      this.groundLayer = Layer.legUnit - 1.0F;
 
       // one item takes 50 + 15 = 65 ticks at speed 1, whatever the ore: 60 ticks here (a hair more, so rounding never adds a tick)
       this.mineTier = 1;
@@ -90,32 +88,73 @@ public class CesarUnit extends UnitType {
       }
    }
 
+   /** The segment angles and, after them, the biggest bend allowed right now. */
    static float[] angles(Unit unit) {
       float[] a = bends.get(unit);
       if (a == null) {
-         a = new float[DIST.length];
+         a = new float[DIST.length + 1];
          java.util.Arrays.fill(a, unit.rotation);
+         a[DIST.length] = MAX_BEND;
          bends.put(unit, a);
       }
       return a;
    }
 
-   /** Lets the segments follow the head, one behind another; called once a tick. */
+   static float wrap(float angle) {
+      return Mathf.mod(angle + 180.0F, 360.0F) - 180.0F;
+   }
+
+   static boolean mines(Unit unit) {
+      return unit.mineTile != null && !unit.activelyBuilding();
+   }
+
+   /** Called once a tick: the segments follow the head one behind another, or, while mining, the whole tail curls towards the ore. */
    static void bend(Unit unit) {
       float[] a = angles(unit);
+      int n = DIST.length;
+      boolean mining = mines(unit);
+      // the limit shrinks back slowly after mining, so the tail unwinds without a jerk
+      a[n] = Mathf.approachDelta(a[n], mining ? MINE_BEND : MAX_BEND, 1.5F);
+      float joint = mining ? curl(unit, a) / n : 0.0F;
       float prev = unit.rotation;
-      for (int i = 0; i < a.length; ++i) {
-         a[i] = Mathf.slerpDelta(a[i], prev, FOLLOW[i]);
-         float off = Mathf.mod(a[i] - prev + 180.0F, 360.0F) - 180.0F;
-         a[i] = prev = prev + Mathf.clamp(off, -MAX_BEND, MAX_BEND);
+      for (int i = 0; i < n; ++i) {
+         float off = mining
+            ? Mathf.lerpDelta(wrap(a[i] - prev), joint, CURL_SPEED)
+            : wrap(Mathf.slerpDelta(a[i], prev, FOLLOW[i]) - prev);
+         a[i] = prev = prev + Mathf.clamp(off, -a[n], a[n]);
       }
    }
 
+   /** The total bend of the tail, degrees, with which its end points at the ore; every joint takes an equal part of it. */
+   static float curl(Unit unit, float[] a) {
+      float tx = unit.mineTile.worldx(), ty = unit.mineTile.worldy();
+      float now = 0.0F, last = unit.rotation;
+      for (int i = 0; i < DIST.length; ++i) {
+         now += wrap(a[i] - last);
+         last = a[i];
+      }
+      float best = 0.0F, bestCost = Float.MAX_VALUE, max = MINE_BEND * DIST.length;
+      for (float c = -max; c <= max; c += 2.0F) {
+         float x = unit.x, y = unit.y, ang = unit.rotation;
+         for (float dist : DIST) {
+            x -= Mathf.cosDeg(ang) * dist;
+            y -= Mathf.sinDeg(ang) * dist;
+            ang += c / DIST.length;
+         }
+         // a small price for a long swing: ore right in front of the head must not make the tail jump from side to side
+         float cost = Math.abs(wrap(Mathf.angle(tx - x, ty - y) - ang - 180.0F)) + Math.abs(c - now) * 0.05F + Math.abs(c) * 0.01F;
+         if (cost < bestCost) {
+            bestCost = cost;
+            best = c;
+         }
+      }
+      return best;
+   }
    /** Fills seg: every segment hangs behind the previous one, along the angle of the previous one. */
    static void chain(Unit unit) {
       float[] a = angles(unit);
       float x = unit.x, y = unit.y, ang = unit.rotation;
-      for (int i = 0; i < a.length; ++i) {
+      for (int i = 0; i < DIST.length; ++i) {
          x -= Mathf.cosDeg(ang) * DIST[i];
          y -= Mathf.sinDeg(ang) * DIST[i];
          ang = a[i];
@@ -132,10 +171,6 @@ public class CesarUnit extends UnitType {
          Item item = unit.getMineResult(unit.mineTile);
          if (item != Items.copper && item != Items.lead) unit.mineTile = null;
       }
-      // the game turns the unit's nose to the ore: turn the tail there instead (twice as fast, to undo that turn as well)
-      if (unit.mineTile != null && !unit.activelyBuilding() && !unit.isRemote()) {
-         unit.rotation = Angles.moveToward(unit.rotation, unit.angleTo(unit.mineTile) + 180.0F, this.rotateSpeed * 2.0F * Time.delta);
-      }
       if (!Vars.headless) bend(unit);
    }
 
@@ -148,10 +183,6 @@ public class CesarUnit extends UnitType {
    }
 
    public void drawSoftShadow(float x, float y, float rotation, float alpha) {
-   }
-
-   @Override
-   public <T extends Unit & Legsc> void drawLegs(T unit) {
    }
 
    @Override

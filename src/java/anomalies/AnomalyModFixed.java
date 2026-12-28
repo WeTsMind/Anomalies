@@ -26,6 +26,9 @@ public class AnomalyModFixed extends AnomalyModGolden {
    public static Block cutter;
    public static Block flinger;
    public static Block destroyer;
+   public static Block smasher;
+   public static Block bigPayloadConveyor;
+   public static GroundConstructor groundConstructor;
    public static Block empTower;
    public static Block goldWall;
    public static OphanCore ophanCore;
@@ -112,6 +115,19 @@ public class AnomalyModFixed extends AnomalyModGolden {
       }
 
       try {
+         smasher = new SmasherTurret("smasher");
+      } catch (Throwable e) {
+         Log.err(e);
+      }
+
+      try {
+         bigPayloadConveyor = new BigPayloadConveyor("big-payload-conveyor");
+         groundConstructor = new GroundConstructor("ground-constructor");
+      } catch (Throwable e) {
+         Log.err(e);
+      }
+
+      try {
          empTower = new EmpTower("emp-tower");
       } catch (Throwable var13) {
          Log.err(var13);
@@ -187,6 +203,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
       AnomalyShaders.load();
       DataSystem.init();
       IconRender.init();
+      ModTab.register();
       RubyOre.init();
       GlumiteOre.init();
       fix("anomalies-alloy");
@@ -203,6 +220,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
       try {
          addGroundPlan(excavator, 1200.0F, ItemStack.with(new Object[]{Items.titanium, 20, Items.silicon, 40, Items.copper, 20, Items.lead, 10}));
          addGroundPlan(laserCrusher, 1500.0F, ItemStack.with(new Object[]{AnomalyMod.ruby, 20, Items.silicon, 20, Items.lead, 80, Items.copper, 30}));
+         if (groundConstructor != null) groundConstructor.copyPlans();
       } catch (Throwable e) {
          Log.err(e);
       }
@@ -211,7 +229,11 @@ public class AnomalyModFixed extends AnomalyModGolden {
    /** adds a unit to the ground factory (after the content is initialised, so the item filter and capacity are raised by hand) */
    static void addGroundPlan(mindustry.type.UnitType unit, float time, ItemStack[] cost) {
       if (unit == null || !(mindustry.content.Blocks.groundFactory instanceof mindustry.world.blocks.units.UnitFactory)) return;
-      mindustry.world.blocks.units.UnitFactory f = (mindustry.world.blocks.units.UnitFactory)mindustry.content.Blocks.groundFactory;
+      addPlan((mindustry.world.blocks.units.UnitFactory)mindustry.content.Blocks.groundFactory, unit, time, cost);
+   }
+
+   /** the same for any unit factory */
+   static void addPlan(mindustry.world.blocks.units.UnitFactory f, mindustry.type.UnitType unit, float time, ItemStack[] cost) {
       f.plans.add(new mindustry.world.blocks.units.UnitFactory.UnitPlan(unit, time, cost));
       for (ItemStack s : cost) {
          int id = s.item.id;
