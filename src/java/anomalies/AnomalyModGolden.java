@@ -11,7 +11,6 @@ import mindustry.type.ItemStack;
 import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.world.blocks.defense.turrets.Turret;
-import mindustry.world.blocks.environment.Floor;
 import mindustry.world.blocks.units.UnitFactory;
 
 public class AnomalyModGolden extends AnomalyModTurret {
@@ -33,24 +32,12 @@ public class AnomalyModGolden extends AnomalyModTurret {
          report(var4);
       }
 
-      try {
-         if (polcimOre instanceof Floor) {
-            ((Floor)polcimOre).variants = 2;
-         }
-      } catch (Throwable var2) {
-         report(var2);
-      }
 
    }
 
    public void init() {
       super.init();
 
-      try {
-         PolcimGlow.install();
-      } catch (Throwable var5) {
-         report(var5);
-      }
 
       try {
          AlloyUpgrade.register();
@@ -81,13 +68,13 @@ public class AnomalyModGolden extends AnomalyModTurret {
    }
 
    static void patchPlan() {
-      if (Blocks.groundFactory instanceof UnitFactory && polcim != null) {
+      if (Blocks.groundFactory instanceof UnitFactory && aquatium != null) {
          UnitFactory var0 = (UnitFactory)Blocks.groundFactory;
 
          for(int var1 = 0; var1 < var0.plans.size; ++var1) {
             UnitFactory.UnitPlan var2 = (UnitFactory.UnitPlan)var0.plans.get(var1);
             if (var2.unit != null && "anomalies-golden-ratio".equals(var2.unit.name)) {
-               var2.requirements = ItemStack.with(new Object[]{Items.silicon, 100, Items.titanium, 120, polcim, 50});
+               var2.requirements = ItemStack.with(new Object[]{Items.silicon, 100, Items.titanium, 120, aquatium, 50});
                if (var0.capacities != null) {
                   for(ItemStack var6 : var2.requirements) {
                      short var7 = var6.item.id;

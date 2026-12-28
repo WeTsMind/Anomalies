@@ -19,7 +19,6 @@ import mindustry.content.Items;
 import mindustry.core.Renderer;
 import mindustry.entities.bullet.BasicBulletType;
 import mindustry.entities.bullet.BulletType;
-import mindustry.type.weapons.RepairBeamWeapon;
 import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
 import mindustry.gen.UnitEntity;
@@ -30,7 +29,28 @@ import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.world.blocks.storage.CoreBlock;
 
+/**
+ * Seraph: the winged core unit, a chain of segments like TEST01 (slide.ase, 256x256 canvas moved down by 90 px).
+ * - seraph.png: the head, turns together with the unit; the big wings (0, 1) sit on it;
+ * - seraph-seg-1.png, seraph-seg-2.png, seraph-cell.png (team colour): each hangs from the previous one and follows its angle
+ *   with a lag, so the body bends when the unit turns; the small wings (2, 3) sit on the first one, the engine flame on the last.
+ */
 public class SeraphUnit extends UnitType {
+   /** distance from the centre of the previous segment to the centre of this one, world units (the first is measured from the unit centre) */
+   static final float[] DIST = {2.0F, 3.375F, 3.125F};
+   /** how fast a segment follows the previous one (bigger = stiffer) */
+   static final float[] FOLLOW = {0.24F, 0.20F, 0.16F};
+   /** the biggest bend between two neighbours, degrees: the Seraph turns fast, without a limit the segments would come apart */
+   static final float MAX_BEND = 28.0F;
+   /** the engine flame: distance behind the centre of the last segment, and its radius */
+   static final float FLAME_BACK = 3.2F, FLAME = 1.4F;
+   static final int FLAME_TRAIL = 14;
+   static final Map<Unit, float[]> bends = new WeakHashMap();
+   static final Map<Unit, mindustry.graphics.Trail> flames = new WeakHashMap();
+   /** x, y, angle of the three segments, filled by chain() */
+   static final float[] seg = new float[9];
+   static final float[] base = new float[3];
+   final TextureRegion[] segRegions = new TextureRegion[3];
    /** the sprites share one 256x256 canvas (4 px = 1 world unit); the unit centre is the canvas centre */
    static final float CENTER = 128.0F;
    // wing root in sprite pixels (256x256, y down) and fold side (+1 left, -1 right): front (big) wings left / right, rear (small) wings left / right
@@ -46,6 +66,63 @@ public class SeraphUnit extends UnitType {
    static final int TRAIL_LEN = 34;
    static final Map<Unit, WingTrail[]> trails = new WeakHashMap();
    static final float[] tmp = new float[2];
+
+   /** Lets the segments follow the head, one behind another; called once a tick. */
+   static void bend(Unit unit) {
+      float[] a = angles(unit);
+      float prev = unit.rotation;
+      for (int i = 0; i < a.length; ++i) {
+         a[i] = Mathf.slerpDelta(a[i], prev, FOLLOW[i]);
+         float off = Mathf.mod(a[i] - prev + 180.0F, 360.0F) - 180.0F;
+         a[i] = prev = prev + Mathf.clamp(off, -MAX_BEND, MAX_BEND);
+      }
+   }
+
+   static float[] angles(Unit unit) {
+      float[] a = bends.get(unit);
+      if (a == null) {
+         a = new float[DIST.length];
+         java.util.Arrays.fill(a, unit.rotation);
+         bends.put(unit, a);
+      }
+      return a;
+   }
+
+   /** Fills seg: every segment hangs behind the previous one, along the angle of the previous one. */
+   static void chain(Unit unit) {
+      float[] a = angles(unit);
+      float x = unit.x, y = unit.y, ang = unit.rotation;
+      for (int i = 0; i < a.length; ++i) {
+         x -= Mathf.cosDeg(ang) * DIST[i];
+         y -= Mathf.sinDeg(ang) * DIST[i];
+         ang = a[i];
+         seg[i * 3] = x;
+         seg[i * 3 + 1] = y;
+         seg[i * 3 + 2] = ang;
+      }
+   }
+
+   /** Where the wing's sprite canvas is centred, and its angle: the unit itself for the big wings, the first segment for the small ones. */
+   static void wingBase(Unit unit, int wing) {
+      if (wing < 2) {
+         base[0] = unit.x;
+         base[1] = unit.y;
+         base[2] = unit.rotation;
+         return;
+      }
+      chain(unit);
+      base[0] = seg[0] + Mathf.cosDeg(seg[2]) * DIST[0];
+      base[1] = seg[1] + Mathf.sinDeg(seg[2]) * DIST[0];
+      base[2] = seg[2];
+   }
+
+   /** World position of the engine flame. */
+   static void flamePoint(Unit unit, float[] out) {
+      chain(unit);
+      out[0] = seg[6] - Mathf.cosDeg(seg[8]) * FLAME_BACK;
+      out[1] = seg[7] - Mathf.sinDeg(seg[8]) * FLAME_BACK;
+   }
+
    final TextureRegion[] wingRegions = new TextureRegion[4];
 
    public SeraphUnit(String var1) {
@@ -71,36 +148,15 @@ public class SeraphUnit extends UnitType {
       this.mineFloor = true;
       this.mineWalls = false;
       this.itemCapacity = 30;
-      this.engineOffset = 5.25F; // flame starts right under the cell (4.5 units below the centre), not in the air behind the body
-      this.engineSize = 1.4F;
-      // sharp engine trail: the game's own tapered trail behind the rear flame
+      // the flame and its trail are drawn by this class at the end of the bending tail (see drawFlame)
+      this.engineSize = 0.0F;
       this.engineColor = ENGINE;
-      this.trailColor = ENGINE;
-      this.trailLength = 14;
-      this.trailScl = 0.5F;
+      this.trailLength = 0;
       this.outlines = false;
-
-      // the two shoulder guns stay as decoration only: drawn where they were, but they never fire
-      Weapon gun = new Weapon("anomalies-seraph-gun");
-      gun.x = 3.5F;
-      gun.y = 3.125F;
-      gun.mirror = true;
-      gun.rotate = false;
-      gun.layerOffset = -0.002F; // under the hull (above the wings), like the front guns of the Nestor
-      gun.noAttack = true;
-      gun.controllable = false;
-      gun.aiControllable = false;
-      gun.autoTarget = false;
-      gun.display = false;
-      gun.useAttackRange = false;
-      gun.bullet = new BulletType() {{
-         this.damage = 0.0F;
-      }};
-      this.weapons.add(gun);
-
+      this.drawCell = false; // the team-coloured cell is the last segment of the tail
       // no shooting: the yellow repair beam of the Erekir core units (Evoke's settings): aimed by the player like a gun,
-      // repairs buildings only. It turns towards the cursor by itself, since the Seraph doesn't face where it aims.
-      RepairBeamWeapon beam = new RepairBeamWeapon("");
+      // repairs buildings and burns anomalies (see AnomalyBeam). It turns towards the cursor by itself, since the Seraph doesn't face where it aims.
+      AnomalyBeam beam = new AnomalyBeam("");
       beam.x = 0.0F;
       beam.y = 4.0F;
       beam.shootY = 0.0F;
@@ -130,12 +186,6 @@ public class SeraphUnit extends UnitType {
       return Tmp.c2.set(t.color);
    }
 
-   /** The cell next to the Seraph is tinted with the plain team colour (dimmer and pulsing when damaged). */
-   @Override
-   public Color cellColor(Unit unit) {
-      return TeamTint.cell(unit);
-   }
-
    public void load() {
       super.load();
 
@@ -143,6 +193,9 @@ public class SeraphUnit extends UnitType {
          this.wingRegions[var1] = Core.atlas.find(this.name + "-wing-" + var1);
       }
 
+      this.segRegions[0] = Core.atlas.find(this.name + "-seg-1");
+      this.segRegions[1] = Core.atlas.find(this.name + "-seg-2");
+      this.segRegions[2] = Core.atlas.find(this.name + "-cell");
       if (Core.atlas.has(this.name + "-icon")) {
          TextureRegion var2 = Core.atlas.find(this.name + "-icon");
          this.fullIcon = var2;
@@ -165,6 +218,12 @@ public class SeraphUnit extends UnitType {
       }
 
       if (!Vars.headless) {
+         bend(var1);
+         mindustry.graphics.Trail flame = flames.get(var1);
+         if (flame == null) flames.put(var1, flame = new mindustry.graphics.Trail(FLAME_TRAIL));
+         flamePoint(var1, tmp);
+         if (SeraphAnim.age(var1) < SeraphAnim.OPEN_END) flame.clear();
+         else flame.update(tmp[0], tmp[1]);
          float var2 = SeraphAnim.age(var1);
          WingTrail[] var3 = trails.get(var1);
          if (var3 == null) {
@@ -203,18 +262,6 @@ public class SeraphUnit extends UnitType {
    public void drawSoftShadow(float x, float y, float rotation, float alpha) {
    }
 
-   /** the gun under the hull is drawn right before the hull, on its layer (see UnitZ.drawUnderWeapons) */
-   @Override
-   public void drawBody(Unit unit) {
-      UnitZ.drawUnderWeapons(this, unit);
-      super.drawBody(unit);
-   }
-
-   @Override
-   public void drawWeapons(Unit unit) {
-      UnitZ.drawTopWeapons(this, unit);
-   }
-
    public void draw(Unit var1) {
       float var2 = SeraphAnim.age(var1);
       if (var2 < SeraphAnim.OPEN_END) return;
@@ -224,52 +271,66 @@ public class SeraphUnit extends UnitType {
          this.drawWings(var1, SeraphAnim.wings(var2), var3);
       }
 
+      this.drawFlame(var1);
+      this.drawTail(var1);
       super.draw(var1);
    }
 
-   void drawWings(Unit var1, float var2, float var17) {
-      // the wings go on the body layer, before the body (see UnitZ)
-      float var3 = UnitZ.of(this, var1);
-      Draw.z(var3);
-      float var4 = var1.rotation - 90.0F;
-      float var5 = Mathf.cosDeg(var4);
-      float var6 = Mathf.sinDeg(var4);
-
-      for(int var7 = 0; var7 < 4; ++var7) {
-         float var8 = (WINGS[var7][0] - CENTER) / 4.0F;
-         float var9 = (CENTER - WINGS[var7][1]) / 4.0F;
-         float var10 = WINGS[var7][2] * 36.0F * (1.0F - var2);
-         float var11 = Mathf.cosDeg(var10);
-         float var12 = Mathf.sinDeg(var10);
-         float var13 = -var8;
-         float var14 = -var9;
-         float var15 = var8 + var13 * var11 - var14 * var12;
-         float var16 = var9 + var13 * var12 + var14 * var11;
-         Draw.blend(Blending.additive);
-         Draw.color(TeamTint.cell(var1), 0.3F * var17);
-         Draw.rect(this.wingRegions[var7], var1.x + var15 * var5 - var16 * var6, var1.y + var15 * var6 + var16 * var5, var4 + var10);
+   /** The segments behind the head, from the end of the tail forward; all on the body layer (see UnitZ), the head covers them. */
+   void drawTail(Unit unit) {
+      Draw.z(UnitZ.of(this, unit));
+      chain(unit);
+      for (int i = this.segRegions.length - 1; i >= 0; --i) {
+         this.applyColor(unit);
+         if (i == 2) Draw.color(TeamTint.cell(unit));
+         Draw.rect(this.segRegions[i], seg[i * 3], seg[i * 3 + 1], seg[i * 3 + 2] - 90.0F);
+         Draw.reset();
       }
+   }
 
-      Draw.blend(Blending.additive);
-      float var18 = 1.0F; // constant wing light, no pulsing
-      glow.set(TeamTint.cell(var1)).lerp(Color.white, 0.25F); // like the cell: grey and pulsing when damaged
-
-      for(int var19 = 0; var19 < 4; ++var19) {
-         float var20 = WINGS[var19][2] * 36.0F * (1.0F - var2);
-         wingPoint(var1, var19, CENTER, CENTER, var2, tmp);
-         Draw.color(glow, 0.45F * var18 * var17);
-         Draw.rect(this.wingRegions[var19], tmp[0], tmp[1], var4 + var20);
-         Draw.color(glow, 0.14F * var18 * var17);
-         Draw.rect(this.wingRegions[var19], tmp[0], tmp[1], 72.0F, 72.0F, var4 + var20);
-      }
-
-      Draw.blend();
+   /** The usual flyer flame with its sharp trail, sticking out from under the last segment. */
+   void drawFlame(Unit unit) {
+      float scale = unit.elevation;
+      if (scale <= 0.0F) return;
+      float size = (FLAME + Mathf.absin(Time.time, 2.0F, FLAME / 4.0F)) * scale;
+      Draw.z(UnitZ.of(this, unit));
+      mindustry.graphics.Trail trail = flames.get(unit);
+      if (trail != null) trail.draw(ENGINE, size * 0.5F);
+      flamePoint(unit, tmp);
+      Draw.color(ENGINE);
+      Fill.circle(tmp[0], tmp[1], size);
+      Draw.color(Color.white);
+      Fill.circle(tmp[0] + Mathf.cosDeg(seg[8]), tmp[1] + Mathf.sinDeg(seg[8]), size / 2.0F);
       Draw.reset();
    }
 
-   /** World position of a wing sprite pixel (128x128, y down) with the wing folded by (1 - p). */
+   void drawWings(Unit unit, float spread, float alpha) {
+      // the wings go on the body layer, before the body (see UnitZ); constant light, no pulsing
+      Draw.z(UnitZ.of(this, unit));
+      Draw.blend(Blending.additive);
+      for (int pass = 0; pass < 2; ++pass) {
+         for (int i = 0; i < 4; ++i) {
+            wingPoint(unit, i, CENTER, CENTER, spread, tmp);
+            float rot = base[2] - 90.0F + WINGS[i][2] * FOLD * (1.0F - spread);
+            if (pass == 0) {
+               Draw.color(TeamTint.cell(unit), 0.3F * alpha);
+               Draw.rect(this.wingRegions[i], tmp[0], tmp[1], rot);
+            } else {
+               glow.set(TeamTint.cell(unit)).lerp(Color.white, 0.25F); // like the cell: grey and pulsing when damaged
+               Draw.color(glow, 0.45F * alpha);
+               Draw.rect(this.wingRegions[i], tmp[0], tmp[1], rot);
+               Draw.color(glow, 0.14F * alpha);
+               Draw.rect(this.wingRegions[i], tmp[0], tmp[1], 72.0F, 72.0F, rot);
+            }
+         }
+      }
+      Draw.blend();
+      Draw.reset();
+   }
+   /** World position of a wing sprite pixel (y down) with the wing folded by (1 - p); leaves the wing's place in base. */
    static void wingPoint(Unit var0, int var1, float var2, float var3, float var4, float[] var5) {
-      float var6 = var0.rotation - 90.0F;
+      wingBase(var0, var1);
+      float var6 = base[2] - 90.0F;
       float var7 = Mathf.cosDeg(var6);
       float var8 = Mathf.sinDeg(var6);
       float var9 = (WINGS[var1][0] - CENTER) / 4.0F;
@@ -281,8 +342,8 @@ public class SeraphUnit extends UnitType {
       float var15 = (CENTER - var3) / 4.0F - var10;
       float var16 = var9 + var14 * var12 - var15 * var13;
       float var17 = var10 + var14 * var13 + var15 * var12;
-      var5[0] = var0.x + var16 * var7 - var17 * var8;
-      var5[1] = var0.y + var16 * var8 + var17 * var7;
+      var5[0] = base[0] + var16 * var7 - var17 * var8;
+      var5[1] = base[1] + var16 * var8 + var17 * var7;
    }
 
    /** The mining beam: yellow laser with a white core, see MineBeam. */

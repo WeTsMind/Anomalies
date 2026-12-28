@@ -41,10 +41,6 @@ public class AnomalyMod extends Mod {
    public static Block command;
    public static Block wallBreaker;
    public static UnitType hunter;
-   public static Item polcim;
-   public static Block polcimOre;
-   public static Item tratat;
-   public static Block tratatOre;
    public static Item gold;
    public static Block goldOre;
    public static Item ruby;
@@ -167,32 +163,6 @@ public class AnomalyMod extends Mod {
       tzinch = new TzinchBlock("tzinch-block");
       command = new CommandBlock2("command-block");
       hunter = new AnomalyHunter("hunter");
-      polcim = new Item("polcim", Color.valueOf("5aa8ff")) {
-         {
-            this.hardness = 3;
-         }
-
-         public void load() {
-            super.load();
-
-            try {
-               TextureAtlas.AtlasRegion var1 = Core.atlas.find(this.name);
-               this.fullIcon = var1;
-               this.uiIcon = var1;
-            } catch (Throwable var2) {
-            }
-
-         }
-      };
-      polcimOre = new OreBlock("polcim-ore", polcim);
-      ((Floor)polcimOre).variants = 1;
-      tratat = new Item("tratat", Color.valueOf("5ee58b")) {
-         {
-            this.hardness = 4;
-         }
-      };
-      tratatOre = new OreBlock("tratat-ore", tratat);
-      ((Floor)tratatOre).variants = 2;
       // gold: hardness of titanium (3), so a pneumatic drill or better mines it
       gold = new Item("gold", Color.valueOf("f5b73c")) {
          {
@@ -717,9 +687,9 @@ public class AnomalyMod extends Mod {
       // armageddon: 3x3 power turret firing the alpha ball lightning
       armageddon = new ArmageddonTurret("armageddon");
       TurretMounts.init((MinigunTurret)minigunTurret);
-      // created after polcim exists: it is fed with polcim
+      // created after aquatium exists: it is fed with aquatium
       projector =new RiftProjector("rift-projector");
-      // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus tratat 0.56/s;
+      // laser quarry: every ore of the impact quarry (the best of the earlier drills) at +0.22/s, plus the hardest ores;
       // mines continuously on 60 power units/second
       laserQuarry = new LaserQuarry("laser-quarry") {{
          this.requirements(Category.production, BuildVisibility.shown, ItemStack.with(new Object[]{
@@ -728,7 +698,6 @@ public class AnomalyMod extends Mod {
          for (arc.struct.ObjectFloatMap.Entry<Item> e : ((ImpactQuarry)AnomalyMod.impactQuarry).rates.entries()) {
             this.rates.put(e.key, Math.round((e.value + 0.22F) * 100.0F) / 100.0F);
          }
-         this.rates.put(AnomalyMod.tratat, 0.56F);
          // the hardest ores, only the laser quarry takes them: thorium (hardness 4), tungsten and aquatium (5)
          this.rates.put(Items.thorium, 0.80F);
          this.rates.put(Items.tungsten, 0.72F);
@@ -759,7 +728,7 @@ public class AnomalyMod extends Mod {
       }
       UiGuard.init();
       RiftSpawner.init();
-      PolcimOre.init();
+      OldItems.init();
       WindGust.initEvents();
       RulesHook.init();
       if (Blocks.airFactory instanceof UnitFactory) {

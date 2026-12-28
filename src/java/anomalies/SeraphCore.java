@@ -27,9 +27,10 @@ public class SeraphCore extends CoreBlock {
    /** the light lines of the lids, drawn in the team colour */
    TextureRegion seraphTeamL;
    TextureRegion seraphTeamR;
-   /** the Seraph waiting inside: body, team cell and the four folded wings */
+   /** the Seraph waiting inside: head, two segments, team cell at the end of the tail and the four folded wings */
    TextureRegion seraphBody;
    TextureRegion seraphCell;
+   final TextureRegion[] seraphSegs = new TextureRegion[2];
    final TextureRegion[] seraphWings = new TextureRegion[4];
 
    public SeraphCore(String var1) {
@@ -54,6 +55,8 @@ public class SeraphCore extends CoreBlock {
       this.seraphTeamR = Core.atlas.find(this.name + "-lid-right-team");
       this.seraphBody = Core.atlas.find("anomalies-seraph");
       this.seraphCell = Core.atlas.find("anomalies-seraph-cell");
+      this.seraphSegs[0] = Core.atlas.find("anomalies-seraph-seg-1");
+      this.seraphSegs[1] = Core.atlas.find("anomalies-seraph-seg-2");
       for(int var1 = 0; var1 < 4; ++var1) {
          this.seraphWings[var1] = Core.atlas.find("anomalies-seraph-wing-" + var1);
       }
@@ -128,10 +131,14 @@ public class SeraphCore extends CoreBlock {
          }
 
          Draw.blend();
-         Draw.color(Color.white, var1);
-         Draw.rect(SeraphCore.this.seraphBody, this.x, this.y);
+         // the straight chain, from the end of the tail to the head
+         float y1 = this.y - SeraphUnit.DIST[0], y2 = y1 - SeraphUnit.DIST[1], y3 = y2 - SeraphUnit.DIST[2];
          Draw.color(SeraphUnit.vivid(this.team), var1);
-         Draw.rect(SeraphCore.this.seraphCell, this.x, this.y);
+         Draw.rect(SeraphCore.this.seraphCell, this.x, y3);
+         Draw.color(Color.white, var1);
+         Draw.rect(SeraphCore.this.seraphSegs[1], this.x, y2);
+         Draw.rect(SeraphCore.this.seraphSegs[0], this.x, y1);
+         Draw.rect(SeraphCore.this.seraphBody, this.x, this.y);
          Draw.reset();
       }
    }

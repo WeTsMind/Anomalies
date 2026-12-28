@@ -30,6 +30,8 @@ public class AnomalyModFixed extends AnomalyModGolden {
    public static Block goldWall;
    public static OphanCore ophanCore;
    public static SeraphCore seraphCore;
+   public static UnitType cesar;
+   public static CesarCore cesarCore;
    public static Block laserBlock;
    public static Block dataBlock;
    public static Block decryptor;
@@ -169,10 +171,19 @@ public class AnomalyModFixed extends AnomalyModGolden {
          Log.err(var17);
       }
 
+      try {
+         cesar = new CesarUnit("cesar");
+         cesarCore = new CesarCore("cesar-core");
+         cesarCore.unitType = cesar;
+      } catch (Throwable e) {
+         Log.err(e);
+      }
+
    }
 
    public void init() {
       super.init();
+      continueUnderBlocks();
       AnomalyShaders.load();
       DataSystem.init();
       IconRender.init();
@@ -207,6 +218,17 @@ public class AnomalyModFixed extends AnomalyModGolden {
          if (f.itemFilter != null && id < f.itemFilter.length) f.itemFilter[id] = true;
          if (f.capacities != null && id < f.capacities.length) f.capacities[id] = Math.max(f.capacities[id], s.amount * 2);
          f.itemCapacity = Math.max(f.itemCapacity, s.amount * 2);
+      }
+   }
+
+   /**
+    * Conveyors, conduits and ducts go on for half a tile under every block of the mod they are joined to, so there is no bare
+    * ground in the cut corners. The game does it itself for blocks that are not a full square (squareSprite = false); under
+    * a full square the extra piece is simply hidden. The conveyors and pipes themselves stay as they are: they lie on the same level.
+    */
+   static void continueUnderBlocks() {
+      for (mindustry.world.Block b : Vars.content.blocks()) {
+         if (b.name.startsWith("anomalies-") && !(b instanceof mindustry.world.blocks.Autotiler)) b.squareSprite = false;
       }
    }
 

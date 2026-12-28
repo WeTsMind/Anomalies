@@ -137,9 +137,9 @@ public class SeraphBeam extends BulletType {
       LaserBlock.hits.clear();
    }
 
-   /** Same targets the Anomaly Hunter may burn: natural anomalies only (no ball lightning, no Alloy / projector mirrors). */
+   /** Same targets the Anomaly Hunter may burn: natural anomalies only (no ball lightning, no projector mirrors). */
    static boolean valid(Anomaly a) {
-      if (a instanceof TurretBall || AlloyUnit.alloyMirrors.contains(a)) return false;
+      if (a instanceof TurretBall) return false;
       if (a.dead || a.life - a.age < 60.0F) return false;
       return !(a instanceof MirrorAnomaly) || ((MirrorAnomaly)a).team == null;
    }

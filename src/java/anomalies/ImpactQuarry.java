@@ -105,7 +105,6 @@ public class ImpactQuarry extends Block {
       this.rates.put(Items.titanium, 0.70F);
       this.rates.put(Items.scrap, 0.70F);
       this.rates.put(AnomalyMod.gold, 0.75F);
-      this.rates.put(AnomalyMod.polcim, 0.80F);
       this.rates.put(AnomalyMod.ruby, 0.68F);
       this.fuels = new Item[]{Items.graphite, Items.lead, Items.copper};
       this.buildType = () -> new QuarryBuild();

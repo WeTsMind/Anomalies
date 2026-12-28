@@ -159,8 +159,8 @@ public class MirrorAnomaly extends Anomaly {
    }
 
    void handle(Bullet var1, float var2, float var3) {
-      // Demolisher shells go straight through the mirror anomaly (not through the alloy arc mirror)
-      if (var1.type instanceof WreckBullet && !(this instanceof AlloyArcMirror)) return;
+      // Demolisher shells go straight through the mirror anomaly
+      if (var1.type instanceof WreckBullet) return;
       if (!AnomalyManager.reflected.contains(var1.id)) {
          if (var1.type.speed > 0.01F) {
             float var19 = var1.x - var1.vel.x * Time.delta;
@@ -228,11 +228,6 @@ public class MirrorAnomaly extends Anomaly {
       super.removed();
       if (!this.dropped && this.team == null && this.age >= this.life) {
          this.dropped = true;
-
-         try {
-            PolcimOre.drop(this.x, this.y);
-         } catch (Throwable var2) {
-         }
       }
 
    }
@@ -283,8 +278,8 @@ public class MirrorAnomaly extends Anomaly {
    }
 
    public void draw() {
-      // only the natural mirror gets the shader look; mirrors of a team (rift projector, Alloy) keep their own texture
-      if (!(this instanceof AlloyArcMirror) && this.team == null) {
+      // only the natural mirror gets the shader look; mirrors of a team (rift projector) keep their own texture
+      if (this.team == null) {
          for(int i = 0; i < 4; ++i) {
             float age = Time.time - this.ripT[i];
             this.ripOut[i * 3] = this.ripPos[i * 2];

@@ -23,7 +23,7 @@ import mindustry.world.meta.BuildVisibility;
 
 /**
  * Anomaly Absorber: a turret-like block. While powered it turns towards the nearest enemy SHOT anomaly within 8 tiles (ball lightning of
- * Anomaly Turret / Golden Ratio / Alloy / ArUx, and mirror shields of an enemy Alloy or rift projector), holds it with a beam
+ * Anomaly Turret / Golden Ratio / Alloy / ArUx, and mirrors of an enemy rift projector), holds it with a beam
  * (same look as the Anomaly Hunter's beam) and absorbs it in 5 seconds. Anomalies of its own team and permanent anomalies are ignored.
  */
 public class AnomalyAbsorber extends Block {
@@ -47,7 +47,7 @@ public class AnomalyAbsorber extends Block {
       this.hasPower = true;
       this.destructible = true;
       this.health = 500;
-      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.polcim, 40, Items.silicon, 80, Items.titanium, 40, AnomalyMod.quartz, 30}));
+      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.aquatium, 40, Items.silicon, 80, Items.titanium, 40, AnomalyMod.quartz, 30}));
       this.consumePower(2.0F);
       this.buildType = () -> new AbsorberBuild();
    }
@@ -82,7 +82,7 @@ public class AnomalyAbsorber extends Block {
          return this.power != null && this.power.status > 0.01F;
       }
 
-      /** Only enemy shot anomalies: ball lightning and team mirrors (e.g. the Alloy mirror shield); never permanent ones. */
+      /** Only enemy shot anomalies: ball lightning and team mirrors (e.g. a rift projector's mirror); never permanent ones. */
       boolean valid(Anomaly a) {
          if (a == null || a.dead || a.permanent || a.life - a.age < 5.0F) {
             return false;

@@ -22,7 +22,7 @@ import mindustry.world.meta.BuildVisibility;
  * Demolisher: a 2x2 item turret, one shot every 1.5 seconds. Sprites: base002.png (the base, shared with the Destroyer), demolisher-barrel.png (the barrel,
  * drawn UNDER the head and kicking back when it fires), demolisher.png (the head), demolisher-bullet.png (the glowing shell),
  * cut from demoltion_gun.ase (Layer 2 the barrel, Layer 1 the head); both big ones share a 256x256 canvas (4 px = 1 world unit) whose centre is the turret's rotation centre.
- * Ammo: tratat 75 damage + pushes enemy units back half a block; titanium 50 damage + slows the hit unit by 25%; thorium 75 damage.
+ * Ammo: glumite 75 damage + pushes enemy units back half a block; titanium 50 damage + slows the hit unit by 25%; thorium 75 damage.
  */
 public class DemolisherTurret extends ItemTurret {
    /** how far the barrel kicks back, world units */
@@ -38,7 +38,7 @@ public class DemolisherTurret extends ItemTurret {
       super(name);
       this.size = 2;
       this.health = 700;
-      this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.tratat, 30, Items.silicon, 100, Items.titanium, 60}));
+      this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.glumite, 30, Items.silicon, 100, Items.titanium, 60}));
       this.reload = 90.0F;
       this.range = 190.0F;
       this.rotateSpeed = 6.0F;
@@ -58,13 +58,13 @@ public class DemolisherTurret extends ItemTurret {
          slow.color = Color.valueOf("8cc8ff");
       }
 
-      WreckBullet tratat = new WreckBullet(6.0F, 115.0F, AnomalyMod.tratat.color);
-      tratat.knockDist = 4.0F; // half a block
+      WreckBullet glumite = new WreckBullet(6.0F, 115.0F, AnomalyMod.glumite.color);
+      glumite.knockDist = 4.0F; // half a block
       WreckBullet titanium = new WreckBullet(6.0F, 90.0F, Items.titanium.color);
       titanium.status = slow;
       titanium.statusDuration = 150.0F;
       WreckBullet thorium = new WreckBullet(6.0F, 115.0F, Items.thorium.color);
-      this.ammo(new Object[]{AnomalyMod.tratat, tratat, Items.titanium, titanium, Items.thorium, thorium});
+      this.ammo(new Object[]{AnomalyMod.glumite, glumite, Items.titanium, titanium, Items.thorium, thorium});
       this.buildType = () -> new DemolisherBuild();
    }
 

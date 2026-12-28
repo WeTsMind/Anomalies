@@ -100,7 +100,7 @@ public class CrocusUnit extends UnitType {
    public static void addPlan(UnitType crocus) {
       if (crocus == null || !(Blocks.airFactory instanceof UnitFactory)) return;
       UnitFactory f = (UnitFactory)Blocks.airFactory;
-      ItemStack[] cost = ItemStack.with(new Object[]{Items.silicon, 30, Items.titanium, 30, AnomalyMod.polcim, 10});
+      ItemStack[] cost = ItemStack.with(new Object[]{Items.silicon, 30, Items.titanium, 30, AnomalyMod.aquatium, 10});
       f.plans.add(new UnitFactory.UnitPlan(crocus, 1200.0F, cost));
       for (ItemStack s : cost) {
          int id = s.item.id;

@@ -112,7 +112,7 @@ public class AnomalyHunter extends UnitType {
    }
 
    static boolean validTarget(Anomaly a) {
-      if (a instanceof TurretBall || AlloyUnit.alloyMirrors.contains(a)) return false;
+      if (a instanceof TurretBall) return false;
       if (a.dead || a.life - a.age < 60.0F) return false;
       return !(a instanceof MirrorAnomaly) || ((MirrorAnomaly)a).team == null;
    }

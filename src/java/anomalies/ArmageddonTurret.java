@@ -37,7 +37,7 @@ public class ArmageddonTurret extends PowerTurret {
    public ArmageddonTurret(String name) {
       super(name);
       this.requirements(Category.turret, BuildVisibility.shown, ItemStack.with(new Object[]{
-         AnomalyMod.goldNugget, 100, Items.silicon, 75, Items.graphite, 120, Items.tungsten, 50, AnomalyMod.polcim, 100}));
+         AnomalyMod.goldNugget, 100, Items.silicon, 75, Items.graphite, 120, Items.tungsten, 50, AnomalyMod.aquatium, 100}));
       this.size = 3;
       this.health = 2200;
       // 300 power units a second

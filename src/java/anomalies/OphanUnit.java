@@ -9,12 +9,11 @@ import mindustry.gen.Unit;
 import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
 import mindustry.type.UnitType;
-import mindustry.type.weapons.RepairBeamWeapon;
 import mindustry.world.blocks.storage.CoreBlock;
 
 /**
  * Ophan: a six-legged ground core unit, legs like the Merui's (front, middle and rear pair). It walks over buildings, builds and mines,
- * and while the fire button (LMB) is held two repair beams from the front of the hull heal the buildings towards the cursor.
+ * and while the fire button (LMB) is held two repair beams from the front of the hull heal the buildings towards the cursor and burn anomalies (see AnomalyBeam).
  * Sprites are cut from ophan.ase (4 px = 1 world unit): ophan.png the hull, ophan-cell.png the team-coloured parts,
  * ophan-leg.png the inner leg part (hull to joint), ophan-leg-base.png the outer part with the foot (joint to foot).
  */
@@ -68,7 +67,7 @@ public class OphanUnit extends UnitType {
       this.mineWalls = true;
 
       // two repair beams from the front of the hull, used with the fire button like the Evoke's
-      this.weapons.add(new RepairBeamWeapon("anomalies-ophan-beam") {{
+      this.weapons.add(new AnomalyBeam("anomalies-ophan-beam") {{
          this.x = 2.25F;
          this.y = 4.5F;
          this.shootY = 0.0F;

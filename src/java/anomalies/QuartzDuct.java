@@ -111,6 +111,8 @@ public class QuartzDuct extends Block implements Autotiler {
       public int[] from = new int[CAPACITY];
       public int count;
       public int blendbits, xscl = 1, yscl = 1;
+      /** the sides (bit 0 = the front, 1..3 = turning clockwise from it) joined to a block that is not a full square */
+      public int under;
 
       @Override
       public void onProximityUpdate() {
@@ -119,6 +121,7 @@ public class QuartzDuct extends Block implements Autotiler {
          this.blendbits = bits[0];
          this.xscl = bits[1];
          this.yscl = bits[2];
+         this.under = bits[4];
       }
 
       @Override
@@ -193,6 +196,11 @@ public class QuartzDuct extends Block implements Autotiler {
          // three sub-layers shared by all ducts: every bottom, then every item, then every glass top.
          // Items sit on the tile edge when they pass from one duct to the next, so without this the
          // neighbour's bottom or top could be drawn over (or under) half of the item.
+         if (this.under != 0) {
+            Draw.z(Layer.blockUnder);
+            this.drawUnder(QuartzDuct.this.botRegions[0]);
+            this.drawUnder(QuartzDuct.this.topRegions[0]);
+         }
          Draw.z(Layer.block);
          drawTiled(QuartzDuct.this.botRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
          Draw.z(Layer.block + 0.01F);
@@ -217,6 +225,18 @@ public class QuartzDuct extends Block implements Autotiler {
          Draw.z(Layer.block + 0.02F);
          drawTiled(QuartzDuct.this.topRegions[this.blendbits], this.x, this.y, this.xscl, this.yscl, this.rotation);
          Draw.z(Layer.block);
+      }
+
+      /** half a tile of a straight duct under each such block, so nothing is bare in its cut corners (like the vanilla duct) */
+      void drawUnder(TextureRegion region) {
+         for (int i = 0; i < 4; i++) {
+            if ((this.under & (1 << i)) == 0) continue;
+            int dir = this.rotation - i;
+            // out of the front: the rear half of the next tile; from the other sides: the front half of a duct leading here
+            Draw.rect(QuartzDuct.this.sliced(region, i == 0 ? SliceMode.top : SliceMode.bottom),
+               this.x + Geometry.d4x(dir) * Vars.tilesize * 0.75F, this.y + Geometry.d4y(dir) * Vars.tilesize * 0.75F,
+               (i == 0 ? dir : dir + 2) * 90.0F);
+         }
       }
 
       @Override

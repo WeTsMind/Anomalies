@@ -28,8 +28,8 @@ public class RiftProjector extends Block {
    public TextureRegion arrowGlowRegion;
    static final float chargeTime = 600.0F;
    static final float reach = 30.0F;
-   /** one polcim lasts this many ticks of work (10 s) */
-   static final float POLCIM_TIME = 600.0F;
+   /** one aquatium lasts this many ticks of work (10 s) */
+   static final float FUEL_TIME = 600.0F;
 
    public RiftProjector(String var1) {
       super(var1);
@@ -41,9 +41,9 @@ public class RiftProjector extends Block {
       this.destructible = true;
       this.health = 250;
       this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.quartz, 20, Items.lead, 50, Items.copper, 30, Items.silicon, 30}));
-      // 200 power units per second, and it only works while fed with polcim: 1 polcim burnt every 10 s of work
+      // 200 power units per second, and it only works while fed with aquatium: 1 aquatium burnt every 10 s of work
       this.consumePower(200.0F / 60.0F);
-      this.consumeItem(AnomalyMod.polcim, 1);
+      this.consumeItem(AnomalyMod.aquatium, 1);
       this.itemCapacity = 10;
       this.buildType = () -> new RiftBuild();
    }
@@ -83,13 +83,13 @@ public class RiftProjector extends Block {
          return this.charge >= 600.0F;
       }
 
-      /** ticks of work since the last polcim was burnt */
+      /** ticks of work since the last aquatium was burnt */
       float fuelTimer;
 
       public void updateTile() {
-         // efficiency is 0 without polcim or without power, else the power satisfaction
+         // efficiency is 0 without aquatium or without power, else the power satisfaction
          float var1 = this.efficiency;
-         if (var1 > 0.01F && (this.fuelTimer += Time.delta) >= POLCIM_TIME) {
+         if (var1 > 0.01F && (this.fuelTimer += Time.delta) >= FUEL_TIME) {
             this.fuelTimer = 0.0F;
             this.consume();
          }

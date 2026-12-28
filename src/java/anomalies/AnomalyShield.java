@@ -32,7 +32,7 @@ public class AnomalyShield extends ForceProjector {
    public AnomalyShield(String name) {
       super(name);
       this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{
-         Items.silicon, 100, AnomalyMod.polcim, 90, Items.titanium, 100}));
+         Items.silicon, 100, AnomalyMod.aquatium, 90, Items.titanium, 100}));
       this.size = 2;
       this.health = 500;
       this.radius = 8.0F * 8.0F;

@@ -145,7 +145,7 @@ public class AnomalySync {
    }
 
    static boolean mobile(Anomaly var0) {
-      return var0 instanceof TurretBall || var0 instanceof AlloyArcMirror;
+      return var0 instanceof TurretBall;
    }
 
    static void serverUpdates() {
@@ -284,46 +284,29 @@ public class AnomalySync {
          String[] var3 = var2[1].split(",");
          float var4 = Float.parseFloat(var2[0]);
          Team var5 = Team.get(Integer.parseInt(var3[0]));
-         Object var6;
-         if (var0 == 103) {
-            AlloyArcMirror var7 = new AlloyArcMirror(Float.parseFloat(var3[1]), Float.parseFloat(var3[2]));
-            var7.team = var5;
-            var7.dropped = true;
-            AlloyUnit.smooth(var7);
-            AlloyUnit.alloyMirrors.add(var7);
-            var6 = var7;
+         float var10 = Float.parseFloat(var3[3]);
+         TurretBall var8;
+         if (var0 == 101) {
+            var8 = new AlloyBall(var10);
+         } else if (var0 == 102) {
+            var8 = new ZigzagBall();
          } else {
-            float var10 = Float.parseFloat(var3[3]);
-            TurretBall var8;
-            if (var0 == 101) {
-               var8 = new AlloyBall(var10);
-            } else if (var0 == 102) {
-               var8 = new ZigzagBall();
-            } else {
-               var8 = new TurretBall(var10);
-            }
-
-            var8.team = var5;
-            var8.vx = Float.parseFloat(var3[1]);
-            var8.vy = Float.parseFloat(var3[2]);
-            var6 = var8;
+            var8 = new TurretBall(var10);
          }
 
-         ((Anomaly)var6).rotation = var4;
-         return (Anomaly)var6;
+         var8.team = var5;
+         var8.vx = Float.parseFloat(var3[1]);
+         var8.vy = Float.parseFloat(var3[2]);
+         var8.rotation = var4;
+         return var8;
       } catch (Throwable var9) {
          return null;
       }
    }
 
    static String extraEnc(Anomaly var0, int var1) {
-      if (var0 instanceof AlloyArcMirror) {
-         AlloyArcMirror var2 = (AlloyArcMirror)var0;
-         return var0.rotation + ";" + (var2.team == null ? -1 : var2.team.id) + "," + var2.hw + "," + var2.hh;
-      } else {
-         TurretBall var3 = (TurretBall)var0;
-         return var0.rotation + ";" + (var3.team == null ? -1 : var3.team.id) + "," + var3.vx + "," + var3.vy + "," + var3.s;
-      }
+      TurretBall var3 = (TurretBall)var0;
+      return var0.rotation + ";" + (var3.team == null ? -1 : var3.team.id) + "," + var3.vx + "," + var3.vy + "," + var3.s;
    }
 
    static void drop(Anomaly var0, int var1, Seq<Anomaly> var2) {
@@ -353,10 +336,8 @@ public class AnomalySync {
          return 100;
       } else if (var4 == AlloyBall.class) {
          return 101;
-      } else if (var4 == ZigzagBall.class) {
-         return 102;
       } else {
-         return var4 == AlloyArcMirror.class ? 103 : -1;
+         return var4 == ZigzagBall.class ? 102 : -1;
       }
 
    }

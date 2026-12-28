@@ -1,18 +1,11 @@
 package anomalies;
 
-import arc.Core;
 import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
-import arc.graphics.g2d.TextureRegion;
 import arc.math.Mathf;
 import arc.util.Time;
-import java.util.Collections;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
@@ -31,18 +24,9 @@ public class AlloyUnit extends UnitType {
    static final Color body = Color.valueOf("ffe95e");
    static final Color core = Color.valueOf("fff8d0");
    static final float CY = 3.0F;
-   static final float PY = -4.5F;
    static final float RELOAD = 180.0F;
    static final float SPEED = 1.0666667F;
-   static final float DIST = -1.5344418F;
-   static final float HALF = 12.0F;
-   static final Color cyan = Color.valueOf("58FFF9");
    static final float RANGE = 80.0F;
-   static final Map<Unit, MirrorAnomaly[]> mirrors = new WeakHashMap();
-   static final Set<Anomaly> alloyMirrors = Collections.newSetFromMap(new WeakHashMap());
-   static final float ARM_X = 12.0F;
-   static final float ARM_Y = 11.0F;
-   TextureRegion proj;
 
    public AlloyUnit(String var1) {
       super(var1);
@@ -101,102 +85,9 @@ public class AlloyUnit extends UnitType {
       this.weapons.add(var2);
    }
 
-   public void load() {
-      super.load();
-      this.proj = Core.atlas.find(this.name + "-projector");
-   }
-
    @Override
    public Color cellColor(Unit unit) {
       return TeamTint.cell(unit);
-   }
-
-   /** Computes the shield anchor (x, y, rotation) for a unit from its CURRENT state. */
-   static void anchor(Unit var0, float[] var1) {
-      float var2 = var0.rotation;
-      float var3 = Mathf.cosDeg(var2);
-      float var4 = Mathf.sinDeg(var2);
-      var1[0] = var0.x + var3 * -1.5344418F - var3 * recoil(var0);
-      var1[1] = var0.y + var4 * -1.5344418F - var4 * recoil(var0);
-      var1[2] = var2;
-   }
-
-   public void update(Unit var1) {
-      super.update(var1);
-      if (!Vars.net.client()) {
-         float var2 = var1.rotation;
-         float var3 = Mathf.cosDeg(var2);
-         float var4 = Mathf.sinDeg(var2);
-         float var5 = -var4;
-         float var6 = var3;
-         float var7 = var1.x + var3 * -1.5344418F;
-         float var8 = var1.y + var4 * -1.5344418F;
-         var7 += -var3 * recoil(var1);
-         var8 += -var4 * recoil(var1);
-         MirrorAnomaly[] var9 = (MirrorAnomaly[])mirrors.get(var1);
-         if (var9 == null) {
-            var9 = new MirrorAnomaly[3];
-            mirrors.put(var1, var9);
-         }
-
-         float[][] var10 = new float[][]{{var7, var8, var5 * 26.0F, var3 * 26.0F}, null, null};
-
-         for(int var11 = 0; var11 < 2; ++var11) {
-            float var12 = var11 == 0 ? 1.0F : -1.0F;
-            float var13 = var7 + var5 * 12.0F * var12;
-            float var14 = var8 + var6 * 12.0F * var12;
-            float var15 = var5 * 12.0F * var12 - var3 * 11.0F;
-            float var16 = var6 * 12.0F * var12 - var4 * 11.0F;
-            var10[var11 + 1] = new float[]{var13 + var15 / 2.0F, var14 + var16 / 2.0F, var15 / 2.0F, var16 / 2.0F};
-         }
-
-         for(int var19 = 0; var19 < 1; ++var19) {
-            float var20 = Mathf.len(var10[var19][2], var10[var19][3]);
-            MirrorAnomaly var21 = var9[var19];
-            if (var21 == null || ((MirrorAnomaly)var21).dead || ((MirrorAnomaly)var21).age >= ((MirrorAnomaly)var21).life) {
-               var21 = new AlloyArcMirror(5.0F, var20);
-               ((MirrorAnomaly)var21).team = var1.team;
-               ((MirrorAnomaly)var21).dropped = true;
-               smooth((MirrorAnomaly)var21);
-               ((MirrorAnomaly)var21).age = 0.0F;
-               ((MirrorAnomaly)var21).life = 120.0F;
-               AnomalyManager.list.add(var21);
-               ((MirrorAnomaly)var21).spawned();
-               alloyMirrors.add(var21);
-               var9[var19] = (MirrorAnomaly)var21;
-            }
-
-            if (var21 instanceof AlloyArcMirror) {
-               ((AlloyArcMirror)var21).owner = var1;
-            }
-
-            ((MirrorAnomaly)var21).x = var10[var19][0];
-            ((MirrorAnomaly)var21).y = var10[var19][1];
-            ((MirrorAnomaly)var21).rotation = (float)Math.toDegrees(Math.atan2((double)(-var10[var19][2]), (double)var10[var19][3]));
-            ((MirrorAnomaly)var21).life = ((MirrorAnomaly)var21).age + 90.0F;
-         }
-
-      }
-   }
-
-   static void smooth(MirrorAnomaly var0) {
-      for(int var1 = 0; var1 <= 14; ++var1) {
-         float var2 = (float)var1 / 14.0F;
-         float var3 = var0.hw * Mathf.sqrt(Math.max(0.0F, 1.0F - (2.0F * var2 - 1.0F) * (2.0F * var2 - 1.0F)));
-         var0.lw[var1] = var3;
-         var0.rw[var1] = var3;
-         var0.cj[var1] = 0.0F;
-      }
-
-      for(int var4 = 0; var4 < 6; ++var4) {
-         var0.mx[var4] = 0.0F;
-      }
-
-      for(int var5 = 0; var5 < 2; ++var5) {
-         var0.bx[var5][1] = var0.bx[var5][2] = var0.bx[var5][0] = 0.0F;
-         var0.by[var5][1] = var0.by[var5][2] = var0.by[var5][0];
-      }
-
    }
 
    public void draw(Unit var1) {
@@ -256,53 +147,11 @@ public class AlloyUnit extends UnitType {
    }
 
    void drawAll(Unit var1) {
-      // everything goes on the body layer in drawing order (see UnitZ): the hull, then the cyan shield lines over it, then
-      // the anomaly projector over the start of the lines (so they come straight out of it), then the charging ball;
-      // they sit on top of the hull but never float over other units
+      // the hull, then the charging ball over it; both on the body layer, so they never float over other units (see UnitZ)
       float z = UnitZ.of(this, var1);
       Draw.z(z);
       super.draw(var1);
-      this.drawUnder(var1, z);
-      if (this.proj != null && this.proj.found()) {
-         Draw.z(z);
-         Draw.reset();
-         Draw.rect(this.proj, var1.x + Mathf.cosDeg(var1.rotation) * -5.25F, var1.y + Mathf.sinDeg(var1.rotation) * -5.25F, var1.rotation - 90.0F);
-      }
       this.drawOrb(var1, z);
-   }
-
-   void drawUnder(Unit var1, float zUnder) {
-      float var2 = var1.rotation;
-      // the projector sits 5.25 units behind the centre (alloy.ase)
-      float var3 = var1.x + Mathf.cosDeg(var2) * -5.25F;
-      float var4 = var1.y + Mathf.sinDeg(var2) * -5.25F;
-      float var5 = var1.x + Mathf.cosDeg(var2) * 5.1042113F;
-      float var6 = var1.y + Mathf.sinDeg(var2) * 5.1042113F;
-      float var7 = 0.75F + 0.25F * Mathf.sin(Time.time * 0.5F);
-      // the lines start at the projector centre; the projector is drawn over them right after (in drawAll)
-      Draw.z(zUnder);
-      Draw.reset();
-      Draw.blend(Blending.additive);
-
-      for(int var8 = 0; var8 < 2; ++var8) {
-         float var9 = var8 == 0 ? 1.0F : -1.0F;
-         float var10 = var5 - Mathf.sinDeg(var2) * 21.43183F * var9;
-         float var11 = var6 + Mathf.cosDeg(var2) * 21.43183F * var9;
-
-         for(int var12 = 0; var12 < 2; ++var12) {
-            Lines.stroke(var12 == 0 ? 3.2F : 1.2F);
-            Draw.color(cyan, (var12 == 0 ? 0.3F : 0.95F) * var7);
-            Lines.line(var3, var4, var10, var11);
-         }
-
-         Draw.color(cyan, 0.4F * var7);
-         Fill.circle(var10, var11, 3.2F);
-         Draw.color(cyan, 1.0F);
-         Fill.circle(var10, var11, 1.4F);
-      }
-
-      Draw.blend();
-      Draw.reset();
    }
 
    void drawOrb(Unit var1, float z) {
@@ -327,20 +176,6 @@ public class AlloyUnit extends UnitType {
       }
 
       Draw.reset();
-   }
-
-   static float recoil(Unit var0) {
-      if (var0.mounts.length <= 0) {
-         return 0.0F;
-      } else {
-         float var1 = 180.0F - var0.mounts[0].reload;
-         if (var1 < 1.5F) {
-            return 4.5F * var1 / 1.5F;
-         } else {
-            float var2 = Math.max(0.0F, 1.0F - (var1 - 1.5F) / 50.0F);
-            return 4.5F * var2 * var2 * (3.0F - 2.0F * var2);
-         }
-      }
    }
 
    static class AlloyShot extends BulletType {

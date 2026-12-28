@@ -22,7 +22,7 @@ import mindustry.type.ItemStack;
 import mindustry.world.Block;
 import mindustry.world.meta.BuildVisibility;
 
-/** Blocks automatic anomaly spawning in a radius around itself while powered. Polcim widens the radius. */
+/** Blocks automatic anomaly spawning in a radius around itself while powered. Aquatium widens the radius. */
 public class AnomalyProtector extends Block {
    static final Color glow = Color.valueOf("7fd4ff");
    /** what the radar shifts to while it lies across */
@@ -30,9 +30,9 @@ public class AnomalyProtector extends Block {
    static final Color tint = new Color();
    /** Base protection radius, tiles. */
    public static final float RADIUS = 10.0F;
-   /** Radius while Polcim is being consumed, tiles. */
+   /** Radius while Aquatium is being consumed, tiles. */
    public static final float BOOST_RADIUS = 18.0F;
-   /** How long one Polcim keeps the boost on, ticks (20 s). */
+   /** How long one Aquatium keeps the boost on, ticks (20 s). */
    public static final float BOOST_TIME = 1200.0F;
 
    static final Seq<ProtectorBuild> cache = new Seq<>();
@@ -52,7 +52,7 @@ public class AnomalyProtector extends Block {
       this.itemCapacity = 10;
       this.destructible = true;
       this.health = 400;
-      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.polcim, 50, Items.silicon, 50, Items.titanium, 20, AnomalyMod.quartz, 20}));
+      this.requirements(Category.effect, BuildVisibility.shown, ItemStack.with(new Object[]{AnomalyMod.aquatium, 50, Items.silicon, 50, Items.titanium, 20, AnomalyMod.quartz, 20}));
       this.consumePower(1.5F);
       this.buildType = () -> new ProtectorBuild();
    }
@@ -122,7 +122,7 @@ public class AnomalyProtector extends Block {
       }
 
       public boolean acceptItem(Building var1, Item var2) {
-         return var2 == AnomalyMod.polcim && this.items.get(var2) < this.getMaximumAccepted(var2);
+         return var2 == AnomalyMod.aquatium && this.items.get(var2) < this.getMaximumAccepted(var2);
       }
 
       public void updateTile() {
@@ -137,8 +137,8 @@ public class AnomalyProtector extends Block {
                this.boostLeft -= Time.delta;
             }
 
-            if (this.boostLeft <= 0.0F && this.items.get(AnomalyMod.polcim) > 0) {
-               this.items.remove(AnomalyMod.polcim, 1);
+            if (this.boostLeft <= 0.0F && this.items.get(AnomalyMod.aquatium) > 0) {
+               this.items.remove(AnomalyMod.aquatium, 1);
                this.boostLeft = BOOST_TIME;
             }
          }
