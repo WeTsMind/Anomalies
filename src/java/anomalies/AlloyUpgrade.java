@@ -28,6 +28,10 @@ import java.lang.reflect.Field;
  * Geranium is an upgrade of Crocus in the regular (vanilla) Additive Reconstructor.
  * Upgrade cost: 100 silicon, 10 ruby, 30 graphite, 60 gold nuggets.
  * Gvozdika is an upgrade of Lavanda in the regular (vanilla) Additive Reconstructor, at the vanilla cost.
+ * Nestor is an upgrade of Geranium in the Multiplicative Reconstructor.
+ * Upgrade cost: 200 silicon, 150 titanium, 100 gold nuggets, 40 ruby.
+ * Fialka is an upgrade of Gvozdika in the Multiplicative Reconstructor.
+ * Upgrade cost: 200 silicon, 150 titanium, 80 aquatium, 60 ruby.
  * All other units keep the vanilla cost of their reconstructor.
  */
 public class AlloyUpgrade {
@@ -38,6 +42,8 @@ public class AlloyUpgrade {
    static final String GERANIUM = "anomalies-geranium";
    static final String LAVANDA = "anomalies-lavanda";
    static final String GVOZDIKA = "anomalies-gvozdika";
+   static final String NESTOR = "anomalies-nestor";
+   static final String FIALKA = "anomalies-fialka";
 
    public static ItemStack[] VANILLA_COST = ItemStack.with(new Object[]{Items.silicon, 40, Items.graphite, 40});
    public static ItemStack[] VANILLA_COST_MULTI = ItemStack.with(new Object[]{Items.silicon, 130, Items.titanium, 80, Items.metaglass, 40});
@@ -62,6 +68,18 @@ public class AlloyUpgrade {
          geraniumCost = ItemStack.with(new Object[]{Items.silicon, 100, AnomalyMod.ruby, 10, Items.graphite, 30, AnomalyMod.goldNugget, 60});
       }
       return geraniumCost;
+   }
+
+   static ItemStack[] nestorCost, fialkaCost;
+
+   public static ItemStack[] nestorCost() {
+      if (nestorCost == null) nestorCost = ItemStack.with(new Object[]{Items.silicon, 200, Items.titanium, 150, AnomalyMod.goldNugget, 100, AnomalyMod.ruby, 40});
+      return nestorCost;
+   }
+
+   public static ItemStack[] fialkaCost() {
+      if (fialkaCost == null) fialkaCost = ItemStack.with(new Object[]{Items.silicon, 200, Items.titanium, 150, AnomalyMod.aquatium, 80, AnomalyMod.ruby, 60});
+      return fialkaCost;
    }
 
    /** Runs BEFORE blocks are initialised (from loadContent): swaps the fixed item cost for one that depends on the unit inside. */
@@ -105,6 +123,8 @@ public class AlloyUpgrade {
       add(Blocks.additiveReconstructor, CROCUS, GERANIUM, geraniumCost());
       add(Blocks.multiplicativeReconstructor, ALLOY, ARUX, aruxCost());
       add(Blocks.additiveReconstructor, LAVANDA, GVOZDIKA, VANILLA_COST);
+      add(Blocks.multiplicativeReconstructor, GERANIUM, NESTOR, nestorCost());
+      add(Blocks.multiplicativeReconstructor, GVOZDIKA, FIALKA, fialkaCost());
    }
 
    static void add(Block block, String from, String to, ItemStack[] cost) {
@@ -144,7 +164,7 @@ public class AlloyUpgrade {
 
    /** What the reconstructor needs right now: depends on the unit that sits inside it. */
    static ItemStack[] cost(Building build) {
-      boolean additive = build.block == Blocks.additiveReconstructor;
+      boolean additive = build.block == Blocks.additiveReconstructor || build.block instanceof UnitUpgrader;
       try {
          if (build instanceof Reconstructor.ReconstructorBuild) {
             Reconstructor.ReconstructorBuild rb = (Reconstructor.ReconstructorBuild)build;
@@ -160,6 +180,12 @@ public class AlloyUpgrade {
                   }
                   if (build.block == Blocks.multiplicativeReconstructor && (ALLOY.equals(type.name) || ARUX.equals(type.name))) {
                      return aruxCost();
+                  }
+                  if (build.block == Blocks.multiplicativeReconstructor && (GERANIUM.equals(type.name) || NESTOR.equals(type.name))) {
+                     return nestorCost();
+                  }
+                  if (build.block == Blocks.multiplicativeReconstructor && (GVOZDIKA.equals(type.name) || FIALKA.equals(type.name))) {
+                     return fialkaCost();
                   }
                }
             }

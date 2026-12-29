@@ -30,6 +30,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
    public static Block bigPayloadConveyor;
    public static Block glumiteConveyor;
    public static GroundConstructor groundConstructor;
+   public static UnitUpgrader unitUpgrader;
    public static Block empTower;
    public static Block goldWall;
    public static OphanCore ophanCore;
@@ -124,6 +125,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
       try {
          bigPayloadConveyor = new BigPayloadConveyor("big-payload-conveyor");
          groundConstructor = new GroundConstructor("ground-constructor");
+         unitUpgrader = new UnitUpgrader("unit-upgrader");
       } catch (Throwable e) {
          Log.err(e);
       }
@@ -228,6 +230,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
          addGroundPlan(excavator, 1200.0F, ItemStack.with(new Object[]{Items.titanium, 20, Items.silicon, 40, Items.copper, 20, Items.lead, 10}));
          addGroundPlan(laserCrusher, 1500.0F, ItemStack.with(new Object[]{AnomalyMod.ruby, 20, Items.silicon, 20, Items.lead, 80, Items.copper, 30}));
          if (groundConstructor != null) groundConstructor.copyPlans();
+         if (unitUpgrader != null) unitUpgrader.addUpgrades();
       } catch (Throwable e) {
          Log.err(e);
       }
