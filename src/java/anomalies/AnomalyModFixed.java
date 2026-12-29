@@ -27,10 +27,13 @@ public class AnomalyModFixed extends AnomalyModGolden {
    public static Block flinger;
    public static Block destroyer;
    public static Block smasher;
+   public static Block mineTurret;
    public static Block bigPayloadConveyor;
    public static Block glumiteConveyor;
    public static GroundConstructor groundConstructor;
+   public static AirConstructor airConstructor;
    public static UnitUpgrader unitUpgrader;
+   public static UnitUpgraderT3 unitUpgraderT3;
    public static Block empTower;
    public static Block goldWall;
    public static OphanCore ophanCore;
@@ -123,9 +126,17 @@ public class AnomalyModFixed extends AnomalyModGolden {
       }
 
       try {
+         mineTurret = new MineTurret("mine-turret");
+      } catch (Throwable e) {
+         Log.err(e);
+      }
+
+      try {
          bigPayloadConveyor = new BigPayloadConveyor("big-payload-conveyor");
          groundConstructor = new GroundConstructor("ground-constructor");
+         airConstructor = new AirConstructor("air-constructor");
          unitUpgrader = new UnitUpgrader("unit-upgrader");
+         unitUpgraderT3 = new UnitUpgraderT3("unit-upgrader-t3");
       } catch (Throwable e) {
          Log.err(e);
       }
@@ -215,6 +226,7 @@ public class AnomalyModFixed extends AnomalyModGolden {
       ModTab.register();
       RubyOre.init();
       GlumiteOre.init();
+      TutorialMap.init();
       fix("anomalies-alloy");
       fix("anomalies-golden-ratio");
       fix("anomalies-arux");
@@ -230,7 +242,9 @@ public class AnomalyModFixed extends AnomalyModGolden {
          addGroundPlan(excavator, 1200.0F, ItemStack.with(new Object[]{Items.titanium, 20, Items.silicon, 40, Items.copper, 20, Items.lead, 10}));
          addGroundPlan(laserCrusher, 1500.0F, ItemStack.with(new Object[]{AnomalyMod.ruby, 20, Items.silicon, 20, Items.lead, 80, Items.copper, 30}));
          if (groundConstructor != null) groundConstructor.copyPlans();
+         if (airConstructor != null) airConstructor.copyPlans();
          if (unitUpgrader != null) unitUpgrader.addUpgrades();
+         if (unitUpgraderT3 != null) unitUpgraderT3.addUpgrades();
       } catch (Throwable e) {
          Log.err(e);
       }

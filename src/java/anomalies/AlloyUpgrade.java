@@ -178,21 +178,27 @@ public class AlloyUpgrade {
                   if (additive && (CROCUS.equals(type.name) || GERANIUM.equals(type.name))) {
                      return geraniumCost();
                   }
-                  if (build.block == Blocks.multiplicativeReconstructor && (ALLOY.equals(type.name) || ARUX.equals(type.name))) {
-                     return aruxCost();
-                  }
-                  if (build.block == Blocks.multiplicativeReconstructor && (GERANIUM.equals(type.name) || NESTOR.equals(type.name))) {
-                     return nestorCost();
-                  }
-                  if (build.block == Blocks.multiplicativeReconstructor && (GVOZDIKA.equals(type.name) || FIALKA.equals(type.name))) {
-                     return fialkaCost();
+                  if (!additive && multiCost(type) != null) {
+                     return multiCost(type);
                   }
                }
             }
          }
       } catch (Throwable ignored) {
       }
+      // the heavy unit upgrader takes only the mod's units, so it needs nothing while it is empty
+      if (build.block instanceof UnitUpgraderT3) return NOTHING;
       return additive ? VANILLA_COST : VANILLA_COST_MULTI;
+   }
+
+   static final ItemStack[] NOTHING = new ItemStack[0];
+
+   /** the price of a tier 3 upgrade, by the unit before or after it; null for units that are not the mod's */
+   static ItemStack[] multiCost(UnitType type) {
+      if (ALLOY.equals(type.name) || ARUX.equals(type.name)) return aruxCost();
+      if (GERANIUM.equals(type.name) || NESTOR.equals(type.name)) return nestorCost();
+      if (GVOZDIKA.equals(type.name) || FIALKA.equals(type.name)) return fialkaCost();
+      return null;
    }
 
    static class AdditiveConsume extends ConsumeItems {
